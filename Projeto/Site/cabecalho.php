@@ -9,6 +9,7 @@
  */
 
 require_once __DIR__ . '/includes/config.php';
+require_once __DIR__ . '/includes/auth.php';     // eAdmin()
 require_once __DIR__ . '/includes/perfil.php';
 
 if (session_status() === PHP_SESSION_NONE) {
@@ -58,6 +59,9 @@ $ativo  = fn(string $p): string => $paginaAtiva === $p ? ' class="active"' : '';
                     </button>
                     <div class="dropdown" id="userDropdown" hidden>
                         <a href="configura.php"><span>⚙️</span> Definições</a>
+                        <?php if (eAdmin()): ?>
+                            <a href="painel.php"><span>🛠️</span> Painel de administração</a>
+                        <?php endif; ?>
                         <a href="logout.php" class="sair"><span>🚪</span> Terminar sessão</a>
                     </div>
                 </div>

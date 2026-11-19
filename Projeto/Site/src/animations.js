@@ -49,12 +49,12 @@ window.LAM = (function () {
    ========================================================= */
   (function () {
     var CORES = [
-      ['amarelo',  'Aviso',      '#ffd500'],
-      ['azul',     'Obrigação',  '#0057b8'],
-      ['vermelho', 'Proibição',  '#d6001c'],
-      ['verde',    'Itinerário', '#00843d'],
-      ['castanho', 'Turismo',    '#7a4a21'],
-      ['laranja',  'Obras',      '#ff7a00']
+      ['amarelo',  'Amarelo',      '#ffd500'],
+      ['azul',     'Azul',  '#0057b8'],
+      ['vermelho', 'Vermelho',  '#d6001c'],
+      ['verde',    'Verde', '#00843d'],
+      ['castanho', 'Castanho',    '#7a4a21'],
+      ['laranja',  'Laranja',      '#ff7a00']
     ];
     var root = document.documentElement;
     var KEY = 'lisam-cor';

@@ -19,7 +19,8 @@ if (!function_exists('nomeSessao')) {
         if (session_status() === PHP_SESSION_NONE) {
             session_start();
         }
-        return (string)($_SESSION['nome'] ?? '');
+        // fazerLogin() guarda em 'user_nome'
+        return (string)($_SESSION['user_nome'] ?? $_SESSION['nome'] ?? '');
     }
 }
 
@@ -40,6 +41,23 @@ function utilizadorAutenticado(?string $tipo = null): bool {
         return false;
     }
     return true;
+}
+
+/* ---------- Administradores ---------- */
+
+/** Emails de administradores (guardados em data/admins.json, geridos no painel). */
+function adminsLista(): array {
+    $f = __DIR__ . '/../data/admins.json';
+    $l = is_file($f) ? json_decode((string)file_get_contents($f), true) : [];
+    if (!is_array($l)) return [];
+    return array_values(array_filter(array_map(fn($e) => strtolower(trim((string)$e)), $l)));
+}
+
+/** true só se houver sessão iniciada E o email da conta estiver na lista de admins. */
+function eAdmin(): bool {
+    if (!utilizadorAutenticado()) return false;
+    $email = strtolower(trim((string)($_SESSION['user_email'] ?? '')));
+    return $email !== '' && in_array($email, adminsLista(), true);
 }
 
 /** Redireciona para login se não estiver autenticado. */
