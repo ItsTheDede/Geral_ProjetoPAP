@@ -1,6 +1,6 @@
 /* =========================================================
    animations.js
-   BLOCO 0 · Comum a todas as páginas (menu, tema, dropdown, toast)
+   BLOCO 0 · Comum a todas as páginas (menu, tema, cor, dropdown, toast)
    BLOCO 1 · Página inicial (index.php)
    BLOCO 2 · Login e registo
    ========================================================= */
@@ -42,68 +42,65 @@ window.LAM = (function () {
     });
   }
 
-  /* =========================================================
-   cores.js · seletor de cor do tema (placas de trânsito)
-   Cria o botão ao lado do botão de tema (#tema).
-   Carregar DEPOIS do cabeçalho existir (antes de </body>).
-   ========================================================= */
+  /* ---------- Seletor de cor do tema (placas de trânsito) ----------
+     Cria o botão ao lado do botão de tema (#tema). */
   (function () {
-    var CORES = [
-      ['amarelo',  'Amarelo',      '#ffd500'],
-      ['azul',     'Azul',  '#0057b8'],
-      ['vermelho', 'Vermelho',  '#d6001c'],
-      ['verde',    'Verde', '#00843d'],
-      ['castanho', 'Castanho',    '#7a4a21'],
-      ['laranja',  'Laranja',      '#ff7a00']
+    const CORES = [
+      ['amarelo',  'Amarelo',  '#ffd500'],
+      ['azul',     'Azul',     '#0057b8'],
+      ['vermelho', 'Vermelho', '#d6001c'],
+      ['verde',    'Verde',    '#00843d'],
+      ['castanho', 'Castanho', '#7a4a21'],
+      ['laranja',  'Laranja',  '#ff7a00']
     ];
-    var root = document.documentElement;
-    var KEY = 'lisam-cor';
+    const root = document.documentElement;
+    const KEY = 'lisam-cor';
 
-    function atual() { return root.dataset.cor || 'amarelo'; }
+    const atual = () => root.dataset.cor || 'azul';
 
     function aplicar(cor) {
       root.dataset.cor = cor;
       try { localStorage.setItem(KEY, cor); } catch (e) {}
-      document.querySelectorAll('.cores-lista button').forEach(function (b) {
+      document.querySelectorAll('.cores-lista button').forEach(b => {
         b.setAttribute('aria-pressed', String(b.dataset.cor === cor));
       });
     }
 
     // aplica a cor guardada (caso o <head> não o tenha feito)
-    try { var s = localStorage.getItem(KEY); if (s) root.dataset.cor = s; } catch (e) {}
+    try { const s = localStorage.getItem(KEY); if (s) root.dataset.cor = s; } catch (e) {}
 
-    var tema = document.getElementById('tema');
+    const tema = document.getElementById('tema');
     if (!tema || document.querySelector('.cores')) return;
 
-    var box = document.createElement('div');
+    const box = document.createElement('div');
     box.className = 'cores';
     box.innerHTML =
       '<button type="button" class="cores-btn" id="coresBtn" aria-haspopup="true" aria-expanded="false" aria-label="Escolher cor do tema"><i></i></button>' +
       '<div class="cores-lista" id="coresLista" hidden>' +
-      CORES.map(function (c) {
-        return '<button type="button" data-cor="' + c[0] + '" aria-pressed="' + (c[0] === atual()) + '">' +
-              '<i style="background:' + c[2] + '"></i>' + c[1] + '</button>';
-      }).join('') + '</div>';
+      CORES.map(c =>
+        '<button type="button" data-cor="' + c[0] + '" aria-pressed="' + (c[0] === atual()) + '">' +
+        '<i style="background:' + c[2] + '"></i>' + c[1] + '</button>'
+      ).join('') + '</div>';
     tema.insertAdjacentElement('afterend', box);
 
-    var btn = document.getElementById('coresBtn');
-    var lista = document.getElementById('coresLista');
+    const btn = document.getElementById('coresBtn');
+    const lista = document.getElementById('coresLista');
 
-    function fechar() { lista.hidden = true; btn.setAttribute('aria-expanded', 'false'); }
+    const fechar = () => { lista.hidden = true; btn.setAttribute('aria-expanded', 'false'); };
 
-    btn.addEventListener('click', function (e) {
+    btn.addEventListener('click', e => {
       e.stopPropagation();
       lista.hidden = !lista.hidden;
       btn.setAttribute('aria-expanded', String(!lista.hidden));
     });
-    lista.addEventListener('click', function (e) {
-      var b = e.target.closest('button[data-cor]');
+    lista.addEventListener('click', e => {
+      const b = e.target.closest('button[data-cor]');
       if (!b) return;
       aplicar(b.dataset.cor);
       fechar();
     });
-    document.addEventListener('click', function (e) { if (!box.contains(e.target)) fechar(); });
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') fechar(); });
+    document.addEventListener('click', e => { if (!box.contains(e.target)) fechar(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') fechar(); });
   })();
 
   /* Menu móvel */
@@ -175,26 +172,24 @@ window.LAM = (function () {
     {cor:'c2', nome:'Guipeças',  sigla:'GP', logo:'guipecas.svg',                desc:'Peças multimarca',              local:'Marinha Grande', nota:'4.6'},
     {cor:'c3', nome:'Gamipeças', sigla:'GA', logo:'GAMIPECAS_Logotipo_2019.svg', desc:'Peças e acessórios',            local:'Pombal',         nota:'4.9'}
   ];
+
+  // Coordenadas [lat, lng]. O link do Google Maps é gerado a partir delas.
   const lojas = [
-    {nome:'Samiparts', sigla:'SP', cor:'#0057ff', tipo:'Loja', info:'R. da Primavera B1, 3100-339 Flandes', coords:[39.90397077796481, -8.633328093923474], gmaps:'https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3060.679557972519!2d-8.636278523758442!3d39.903806171526675!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0xd2242ad02d70a0b%3A0xcbb75624fabda40!2sSamiparts%20-%20Loja%20Pombal!5e0!3m2!1spt-PT!2spt!4v1791985627806!5m2!1spt-PT!2spt'},
-    {nome:'Guipeças',  sigla:'GP', cor:'#ff2e63', tipo:'Loja', info:'Av. Nossa Sra. da Guia 124, 3105-089 Pombal', coords:[39.944691581714224, -8.788271679867668], gmaps:'https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d382.3568059311385!2d-8.788602932815367!3d39.94464531343782!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0xd226a57df9964df%3A0x926564241f6de896!2sGuipe%C3%A7as%20Do%20Oeste%20Lda!5e0!3m2!1spt-PT!2spt!4v1791985551360!5m2!1spt-PT!2spt'},
-    {nome:'Gamipeças', sigla:'GA', cor:'#00a651', tipo:'Loja', info:'R. António Champalimaud, 3100-578 Pombal', coords:[39.92511456042214, -8.631716401323908], gmaps:'https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3059.7326230887106!2d-8.634366423757498!3d39.92499937152296!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0xd226669ed8d3ca5%3A0x9cdaabe1bd17885!2sGAMIPE%C3%87AS%20%2C%20LDA%20Pe%C3%A7as%20Auto!5e0!3m2!1spt-PT!2spt!4v1791985714778!5m2!1spt-PT!2spt'}
+    {nome:'Rodapeças', sigla:'RP', cor:'#ff2e63', tipo:'Loja', info:'Av. Nossa Sra. da Guia 124, 3105-089 Pombal',     coords:[39.977767, -8.797997]},
+    {nome:'Gamipeças', sigla:'GA', cor:'#00a651', tipo:'Loja', info:'Rua da Tojeira, n.º 6 Cabeço, 3105-056 Carriço', coords:[39.924999, -8.634366]}
   ];
   const iconeCat = Object.fromEntries(categorias);
   const pecas = [
-    {titulo:'Pastilhas de travão dianteiras', ref:'BRK-1024', cat:'Travagem',      loja:'Samiparts', cor:'c1', preco:120, estado:'Novo'},
-    {titulo:'Filtro de óleo',                 ref:'FLT-2210', cat:'Motor',         loja:'Samiparts', cor:'c1', preco:15,  estado:'Novo'},
-    {titulo:'Amortecedor traseiro',           ref:'AMT-7781', cat:'Suspensão',     loja:'Samiparts', cor:'c1', preco:95,  estado:'Usado'},
-    {titulo:'Alternador 90A',                 ref:'ALT-5540', cat:'Elétrica',      loja:'Guipeças',  cor:'c2', preco:210, estado:'Recondicionado'},
-    {titulo:'Radiador de água',               ref:'RAD-3302', cat:'Arrefecimento', loja:'Guipeças',  cor:'c2', preco:140, estado:'Novo'},
-    {titulo:'Farol dianteiro esquerdo',       ref:'FAR-9910', cat:'Iluminação',    loja:'Gamipeças', cor:'c3', preco:320, estado:'Novo'},
-    {titulo:'Pneu 205/55 R16',                ref:'PNE-4408', cat:'Pneus',         loja:'Gamipeças', cor:'c3', preco:85,  estado:'Novo'}
+    {titulo:'Alternador 90A',           ref:'ALT-5540', cat:'Elétrica',      loja:'Guipeças',  cor:'c2', preco:210, estado:'Recondicionado'},
+    {titulo:'Radiador de água',         ref:'RAD-3302', cat:'Arrefecimento', loja:'Guipeças',  cor:'c2', preco:140, estado:'Novo'},
+    {titulo:'Farol dianteiro esquerdo', ref:'FAR-9910', cat:'Iluminação',    loja:'Gamipeças', cor:'c3', preco:320, estado:'Novo'},
+    {titulo:'Pneu 205/55 R16',          ref:'PNE-4408', cat:'Pneus',         loja:'Gamipeças', cor:'c3', preco:85,  estado:'Novo'}
   ];
 
   let catAtiva = '', estAtivo = '';
   const reservadas = new Set();
 
-  const irParaPecas = () => document.querySelector('#pecas').scrollIntoView({behavior:'smooth'});
+  const irParaPecas = () => { const s = document.querySelector('#pecas'); if (s) s.scrollIntoView({behavior:'smooth'}); };
 
   /* Números do hero */
   const statsEl = $('#stats');
@@ -213,7 +208,7 @@ window.LAM = (function () {
     quickEl.innerHTML = '<span>Popular:</span>' + ['Travagem','Motor','Pneus','Elétrica'].map(c => `<a data-q="${esc(c)}">${esc(c)}</a>`).join('');
     quickEl.addEventListener('click', e => {
       const a = e.target.closest('a'); if (!a) return;
-      $('#q').value = a.dataset.q; catAtiva = ''; renderPecas();
+      $('#q').value = a.dataset.q; catAtiva = ''; estAtivo = ''; renderPecas();
       irParaPecas();
     });
   }
@@ -257,12 +252,13 @@ window.LAM = (function () {
   if (typeof L !== 'undefined' && $('#mapa')) {
     const legEl = $('#leg');
     if (legEl) legEl.innerHTML = parceiros.map(p => `<span class="c-${p.cor}" style="color:var(--cc)">${esc(p.nome)}</span>`).join('');
-    const map = L.map('mapa', {scrollWheelZoom:false}).setView([39.75,-8.83], 11);
+    const map = L.map('mapa', {scrollWheelZoom:false}).setView([39.95,-8.72], 11);
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>', maxZoom:19}).addTo(map);
     lojas.forEach(l => {
       const icone = L.divIcon({className:'', html:`<div class="pin" style="--c:${l.cor}"><span>${esc(l.sigla)}</span></div>`, iconSize:[36,36], iconAnchor:[18,36], popupAnchor:[0,-36]});
+      const gm = `https://www.google.com/maps/search/?api=1&query=${l.coords[0]},${l.coords[1]}`;
       L.marker(l.coords, {icon:icone}).addTo(map)
-        .bindPopup(`<b style="color:${l.cor}">${esc(l.nome)}</b><br>${esc(l.tipo)}<br>${esc(l.info)}<br><a href="${l.gmaps}" target="_blank" rel="noopener">Abrir no Google Maps</a>`);
+        .bindPopup(`<b style="color:${l.cor}">${esc(l.nome)}</b><br>${esc(l.tipo)}<br>${esc(l.info)}<br><a href="${gm}" target="_blank" rel="noopener">Abrir no Google Maps</a>`);
     });
     map.fitBounds(L.featureGroup(lojas.map(l => L.marker(l.coords))).getBounds().pad(0.25));
   }
@@ -293,12 +289,16 @@ window.LAM = (function () {
   });
 
   function limparFiltros() {
-    $('#q').value = ''; catAtiva = ''; estAtivo = ''; $('#ordem').value = '';
+    const q = $('#q'), o = $('#ordem');
+    if (q) q.value = '';
+    if (o) o.value = '';
+    catAtiva = ''; estAtivo = '';
     renderPecas();
   }
 
   function renderPecas() {
-    const raw = $('#q').value.trim(), q = raw.toLowerCase(), ord = $('#ordem').value;
+    const qEl = $('#q'), oEl = $('#ordem');
+    const raw = qEl ? qEl.value.trim() : '', q = raw.toLowerCase(), ord = oEl ? oEl.value : '';
     let lista = pecas.filter(p =>
       (!q || (p.titulo+' '+p.ref+' '+p.loja+' '+p.cat+' '+p.estado).toLowerCase().includes(q)) &&
       (!catAtiva || p.cat === catAtiva) &&
@@ -306,7 +306,8 @@ window.LAM = (function () {
     if (ord) lista = [...lista].sort((a,b) => ord === 'asc' ? a.preco-b.preco : b.preco-a.preco);
 
     const filtrado = q || catAtiva || estAtivo;
-    $('#pecasSub').textContent = filtrado
+    const sub = $('#pecasSub');
+    if (sub) sub.textContent = filtrado
       ? `${lista.length} ${lista.length === 1 ? 'resultado' : 'resultados'}` + (raw ? ` para "${raw}"` : '') + (catAtiva ? ` em ${catAtiva}` : '') + (estAtivo ? ` (${estAtivo})` : '') + '.'
       : 'Stock atualizado pelas próprias lojas.';
     renderCats(); renderChips();
@@ -336,7 +337,8 @@ window.LAM = (function () {
   }
 
   const formProcura = $('#formProcura');
-  if (formProcura) formProcura.addEventListener('submit', () => {
+  if (formProcura) formProcura.addEventListener('submit', e => {
+    e.preventDefault(); // evita recarregar a página
     catAtiva = ''; renderPecas(); irParaPecas();
   });
   const qEl = $('#q'); if (qEl) qEl.addEventListener('input', renderPecas);
@@ -415,7 +417,7 @@ window.LAM = (function () {
 
     const verBtn = $('#ver');
     if (verBtn) verBtn.addEventListener('click', () => {
-      const p = $('#pass');
+      const p = $('#pass'); if (!p) return;
       const mostrar = p.type === 'password';
       p.type = mostrar ? 'text' : 'password';
       verBtn.textContent = mostrar ? 'Ocultar' : 'Mostrar';
@@ -493,7 +495,8 @@ window.LAM = (function () {
     aplicarTipo();
 
     document.querySelectorAll('.ver').forEach(b => b.addEventListener('click', () => {
-      const i = $('#' + b.dataset.alvo), mostrar = i.type === 'password';
+      const i = $('#' + b.dataset.alvo); if (!i) return;
+      const mostrar = i.type === 'password';
       i.type = mostrar ? 'text' : 'password'; b.textContent = mostrar ? 'Ocultar' : 'Mostrar';
     }));
 
@@ -512,10 +515,12 @@ window.LAM = (function () {
       const ft = $('#forcaTxt'); if (ft) ft.textContent = nomes[s];
     });
 
+    /* NIF português: 1,2,3 (singular), 45, 5, 6, 70/71/72/74/75/77/78/79, 8, 90/91/98/99 */
     function nifValido(n) {
-      const inicioOk = '123568912'.includes(n[0]) ||
+      if (!/^\d{9}$/.test(n)) return false;
+      const inicioOk = '123568'.includes(n[0]) ||
         ['45','70','71','72','74','75','77','78','79','90','91','98','99'].includes(n.slice(0, 2));
-      if (!/^\d{9}$/.test(n) || !inicioOk) return false;
+      if (!inicioOk) return false;
       let soma = 0;
       for (let i = 0; i < 8; i++) soma += +n[i] * (9 - i);
       const d = 11 - (soma % 11);
@@ -533,7 +538,7 @@ window.LAM = (function () {
       cp:      v => /^\d{4}-\d{3}$/.test(v.trim()) || 'Código postal inválido (ex.: 2400-000).',
       local:   v => v.trim().length >= 2 || 'Indique a localidade.',
       pw:      v => v.length >= 8 || 'Mínimo de 8 caracteres.',
-      pw2:     v => v === $('#pw').value || 'As palavras-passe não coincidem.'
+      pw2:     v => v === ($('#pw') ? $('#pw').value : '') || 'As palavras-passe não coincidem.'
     };
     function validar(id) {
       const el = $('#' + id);
@@ -549,8 +554,11 @@ window.LAM = (function () {
       const el = $('#' + id);
       if (el) el.addEventListener('blur', () => validar(id));
     });
+    // Se a palavra-passe mudar depois de confirmada, volta a validar a confirmação
+    if (pwEl) pwEl.addEventListener('input', () => { const p2 = $('#pw2'); if (p2 && p2.value) validar('pw2'); });
+
     const nifEl = $('#nif');
-    if (nifEl) nifEl.addEventListener('input', e => e.target.value = e.target.value.replace(/\D/g, ''));
+    if (nifEl) nifEl.addEventListener('input', e => e.target.value = e.target.value.replace(/\D/g, '').slice(0, 9));
     const cpEl = $('#cp');
     if (cpEl) cpEl.addEventListener('input', e => {
       const d = e.target.value.replace(/\D/g, '').slice(0, 7);
