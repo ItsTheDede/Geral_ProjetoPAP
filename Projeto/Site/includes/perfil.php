@@ -150,6 +150,11 @@ function def_detetar(): array
         $tabela = '';
         $preferidas = ['utilizadores', 'utilizador', 'users', 'user', 'usuarios', 'usuario',
                        'clientes', 'cliente', 'contas', 'conta', 'membros', 'registos', 'empresas'];
+        if (($_SESSION['user_tipo'] ?? '') === 'empresa') {
+            $preferidas = array_merge(['empresas', 'empresa'], $preferidas);
+        } elseif (($_SESSION['user_tipo'] ?? '') === 'cliente') {
+            $preferidas = array_merge(['clientes', 'cliente'], $preferidas);
+        }
         foreach ($preferidas as $p) {
             foreach ($tabelas as $t) {
                 if (strtolower($t) === $p) {
@@ -252,6 +257,8 @@ function def_detetar(): array
 
     return [
         'tabela'   => "`$tabela`",
+        'tabela_nome' => $tabela,
+        'tipo'     => ($_SESSION['user_tipo'] ?? '') === 'empresa' ? 'empresa' : 'cliente',
         'c_id'     => "`$id`",
         'c_nome'   => "`$nome`",
         'c_email'  => "`$email`",
@@ -268,7 +275,7 @@ function def_cfg(): array
     if ($cfg !== null) {
         return $cfg;
     }
-    $hash = md5(serialize(def_manual()));
+    $hash = md5(serialize([def_manual(), $_SESSION['user_tipo'] ?? '']));
     if (!empty($_SESSION['def_cfg']['dados']) && ($_SESSION['def_cfg']['hash'] ?? '') === $hash) {
         return $cfg = $_SESSION['def_cfg']['dados'];
     }
@@ -281,6 +288,10 @@ function def_cfg(): array
 
 function def_id_utilizador(): int
 {
+    if (isset($_SESSION['user_tipo'], $_SESSION['user_id']) && is_numeric($_SESSION['user_id'])) {
+        return (int) $_SESSION['user_id'];
+    }
+
     $chavesId = ['utilizador_id', 'user_id', 'id_utilizador', 'id_user', 'userid', 'uid', 'id'];
     foreach ($chavesId as $k) {
         if (!empty($_SESSION[$k]) && is_numeric($_SESSION[$k])) {

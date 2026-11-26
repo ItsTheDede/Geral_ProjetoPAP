@@ -15,10 +15,11 @@ $erroBD   = '';
 try {
     empresaGarantirEstruturaPainel($conn);
     $res      = $conn->query(
-        'SELECT p.Id AS id, p.Nome AS nome, p.Preco AS preco, p.Referencia AS referencia,
+        "SELECT p.Id AS id, p.Nome AS nome, p.Preco AS preco, p.Referencia AS referencia,
                 p.Stock AS stock, p.desconto_tipo, p.desconto_valor, e.nome_empresa AS empresa
          FROM produtos p LEFT JOIN empresas e ON e.id = p.empresa_id
-         WHERE p.Stock > 0 ORDER BY p.Nome'
+        WHERE p.Stock > 0 AND (p.empresa_id IS NULL OR e.estado_verificacao = 'verificada')
+        ORDER BY p.Nome"
     );
     $produtos = $res->fetch_all(MYSQLI_ASSOC);
 } catch (mysqli_sql_exception $e) {

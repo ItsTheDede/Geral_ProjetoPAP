@@ -57,13 +57,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $err['perfil'] = 'Indica um nome com até 100 caracteres.';
         } elseif (!filter_var($formEmail, FILTER_VALIDATE_EMAIL)) {
             $err['perfil'] = 'Indica um email válido.';
+        } elseif (in_array(strtolower($formEmail), adminsLista(), true)
+            && strtolower($formEmail) !== strtolower((string)($_SESSION['user_email'] ?? ''))) {
+            $err['perfil'] = 'Esse email está reservado para uma conta de administração.';
         } else {
             // O login procura nas duas tabelas, por isso o email tem de ser único em ambas
             $dup = false;
             foreach (['empresas', 'clientes'] as $t) {
                 $sql = "SELECT id FROM `$t` WHERE email = ?";
                 $p   = [$formEmail];
-                if ($t === $c['t_nome']) {
+                if ($t === $c['tabela_nome']) {
                     $sql .= ' AND id <> ?';
                     $p[]  = $userId;
                 }

@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/includes/config.php';
 require_once __DIR__ . '/includes/auth.php';
+require_once __DIR__ . '/includes/empresa.php';
 
 // Garante que a sessão existe (necessária para $_SESSION e para o limite de tentativas)
 if (session_status() === PHP_SESSION_NONE) {
@@ -43,6 +44,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $erro = "Preenche o email e a palavra-passe.";
     } else {
         try {
+            empresaGarantirVerificacao($conn);
             // Tabelas e colunas vêm desta lista fixa, nunca do utilizador.
             // Como já não há escolha de tipo de conta, procura nas duas.
             $contas = [
@@ -50,24 +52,35 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'cliente' => ['tabela' => 'clientes', 'col' => 'nome'],
             ];
 
-            $u = null;
-            $tipo = null;
-            $emailExiste = false;
+            $correspondencias = [];
 
             foreach ($contas as $t => $c) {
-                $stmt = $conn->prepare("SELECT id, email, password_hash, {$c['col']} AS nome FROM {$c['tabela']} WHERE email = ? LIMIT 1");
+                $estado = $t === 'empresa' ? ', estado_verificacao' : ", 'verificada' AS estado_verificacao";
+                $stmt = $conn->prepare("SELECT id, email, password_hash, {$c['col']} AS nome $estado FROM {$c['tabela']} WHERE email = ? LIMIT 1");
                 $stmt->bind_param("s", $email);
                 $stmt->execute();
                 $row = $stmt->get_result()->fetch_assoc();
                 $stmt->close();
 
                 if ($row) {
-                    $emailExiste = true;
-                    if (password_verify($pass, $row['password_hash'])) {
-                        $u = $row;
-                        $tipo = $t;
-                        break;
-                    }
+                    $correspondencias[] = ['tipo' => $t, 'utilizador' => $row];
+                }
+            }
+
+            $emailExiste = count($correspondencias) > 0;
+            $u = null;
+            $tipo = null;
+            $contaPendente = false;
+            if (count($correspondencias) === 1) {
+                $tipo = $correspondencias[0]['tipo'];
+                $u = $correspondencias[0]['utilizador'];
+                if (!password_verify($pass, $u['password_hash'])) {
+                    $u = null;
+                } elseif ($tipo === 'empresa'
+                    && $u['estado_verificacao'] !== 'verificada'
+                    && !in_array(strtolower($email), adminsLista(), true)) {
+                    $u = null;
+                    $contaPendente = true;
                 }
             }
 
@@ -77,20 +90,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 password_hash($pass, PASSWORD_DEFAULT);
             }
 
-            if ($u) {
+            if ($contaPendente) {
+                $erro = "A conta da empresa aguarda verificação por um administrador.";
+            } elseif ($u) {
                 unset($_SESSION['login_falhas'], $_SESSION['login_bloqueado_ate']);
                 fazerLogin((int)$u['id'], $tipo, $u['nome'], $u['email'], $lembrar);
                 header('Location: ' . ($tipo === 'empresa' ? 'dashboard.php' : 'index.php'));
                 exit;
+            } else {
+                // Falhou: conta a tentativa e bloqueia se exceder o limite
+                $_SESSION['login_falhas'] = ($_SESSION['login_falhas'] ?? 0) + 1;
+                if ($_SESSION['login_falhas'] >= LOGIN_MAX_TENTATIVAS) {
+                    $_SESSION['login_bloqueado_ate'] = time() + LOGIN_BLOQUEIO_SEG;
+                    $_SESSION['login_falhas'] = 0;
+                }
+                $erro = "Credenciais inválidas. Verifica o email e a palavra-passe.";
             }
-
-            // Falhou: conta a tentativa e bloqueia se exceder o limite
-            $_SESSION['login_falhas'] = ($_SESSION['login_falhas'] ?? 0) + 1;
-            if ($_SESSION['login_falhas'] >= LOGIN_MAX_TENTATIVAS) {
-                $_SESSION['login_bloqueado_ate'] = time() + LOGIN_BLOQUEIO_SEG;
-                $_SESSION['login_falhas'] = 0;
-            }
-            $erro = "Credenciais inválidas. Verifica o email e a palavra-passe.";
         } catch (mysqli_sql_exception $e) {
             error_log("Login: " . $e->getMessage());
             $erro = APP_DEBUG ? "Erro de base de dados: " . $e->getMessage() : "Ocorreu um erro. Tenta novamente mais tarde.";

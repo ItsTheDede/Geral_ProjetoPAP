@@ -1,7 +1,36 @@
 <?php
 
+function empresaGarantirVerificacao(mysqli $conn): void
+{
+    $colunas = [];
+    $resultado = $conn->query('SHOW COLUMNS FROM empresas');
+    while ($coluna = $resultado->fetch_assoc()) {
+        $colunas[strtolower($coluna['Field'])] = true;
+    }
+
+    if (!isset($colunas['estado_verificacao'])) {
+        $conn->query(
+            "ALTER TABLE empresas
+             ADD COLUMN estado_verificacao VARCHAR(20) NOT NULL DEFAULT 'pendente'"
+        );
+    }
+}
+
+function empresaVerificada(mysqli $conn, int $empresaId): bool
+{
+    $stmt = $conn->prepare('SELECT estado_verificacao FROM empresas WHERE id = ? LIMIT 1');
+    $stmt->bind_param('i', $empresaId);
+    $stmt->execute();
+    $resultado = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+
+    return ($resultado['estado_verificacao'] ?? '') === 'verificada';
+}
+
 function empresaGarantirEstruturaPainel(mysqli $conn): void
 {
+    empresaGarantirVerificacao($conn);
+
     $colunas = [];
     $resultado = $conn->query('SHOW COLUMNS FROM produtos');
     while ($coluna = $resultado->fetch_assoc()) {

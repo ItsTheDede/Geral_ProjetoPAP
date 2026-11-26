@@ -6,6 +6,7 @@
    Editor de ficheiros · Definições
    Dados do painel: data/site.json · admins: data/admins.json · BD: data/db.json
    ========================================================= */
+require_once __DIR__ . '/includes/config.php';
 require_once __DIR__ . '/includes/auth.php';   // sessão do site + eAdmin()
 
 /* Interruptores de segurança: põe false para desligar uma ferramenta */
@@ -351,6 +352,7 @@ textarea.cod{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;li
 <div class="shell">
   <aside class="side">
     <a href="index.php" class="brand"><span class="mark" style="width:34px;height:34px"></span><span>L<b>AM</b></span></a>
+    <a class="nv" href="verificar_empresas.php"><span>✓</span>Verificação de empresas</a>
     <?php foreach ($NAV as $grupo => $itens): if (!$itens) continue; ?>
       <h6><?= h($grupo) ?></h6>
       <?php foreach ($itens as $k => $v): ?><a class="nv <?= $sec === $k ? 'on' : '' ?>" href="?s=<?= $k ?>"><span><?= $v[0] ?></span><?= h($v[1]) ?></a><?php endforeach; ?>

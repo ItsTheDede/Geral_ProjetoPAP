@@ -53,11 +53,35 @@ function adminsLista(): array {
     return array_values(array_filter(array_map(fn($e) => strtolower(trim((string)$e)), $l)));
 }
 
-/** true só se houver sessão iniciada E o email da conta estiver na lista de admins. */
+/** Confirma que a conta autenticada é única e está na lista de administradores. */
 function eAdmin(): bool {
     if (!utilizadorAutenticado()) return false;
     $email = strtolower(trim((string)($_SESSION['user_email'] ?? '')));
-    return $email !== '' && in_array($email, adminsLista(), true);
+    if ($email === '' || !in_array($email, adminsLista(), true)) {
+        return false;
+    }
+
+    $conn = $GLOBALS['conn'] ?? null;
+    if (!($conn instanceof mysqli)) {
+        error_log('Verificação de administrador indisponível: ligação mysqli não encontrada.');
+        return false;
+    }
+
+    try {
+        $stmt = $conn->prepare(
+            'SELECT
+                (SELECT COUNT(*) FROM empresas WHERE LOWER(email) = ?) +
+                (SELECT COUNT(*) FROM clientes WHERE LOWER(email) = ?) AS total'
+        );
+        $stmt->bind_param('ss', $email, $email);
+        $stmt->execute();
+        $resultado = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
+        return (int)($resultado['total'] ?? 0) === 1;
+    } catch (mysqli_sql_exception $e) {
+        error_log('Falha ao confirmar identidade de administrador: ' . $e->getMessage());
+        return false;
+    }
 }
 
 /** Redireciona para login se não estiver autenticado. */

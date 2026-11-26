@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/includes/config.php';
 require_once __DIR__ . '/includes/auth.php';
+require_once __DIR__ . '/includes/empresa.php';
 
 // Se o utilizador já estiver logado, manda-o para o painel
 if (utilizadorAutenticado()) {
@@ -53,6 +54,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $erro_servidor = "Preenche todos os campos obrigatórios.";
     } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
         $erro_servidor = "O email indicado não é válido.";
+    } elseif (in_array(strtolower($email), adminsLista(), true)) {
+        $erro_servidor = "Já existe uma conta associada a este email.";
     } elseif ($tel !== '' && !preg_match('/^[0-9 +]{9,16}$/', $tel)) {
         $erro_servidor = "O telefone indicado não é válido.";
     } elseif ($pw !== $pw2) {
@@ -70,30 +73,45 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif ($cp !== '' && !preg_match('/^\d{4}-\d{3}$/', $cp)) {
         $erro_servidor = "O código postal deve ter o formato 0000-000.";
     } else {
-        $hash = password_hash($pw, PASSWORD_DEFAULT);
-
         try {
-            if ($tipo === 'cliente') {
-                $stmt = $conn->prepare(
-                    "INSERT INTO clientes (nome, email, password_hash, telefone, morada, codigo_postal, localidade) 
-                     VALUES (?, ?, ?, ?, ?, ?, ?)"
-                );
-                $stmt->bind_param("sssssss", $nome, $email, $hash, $tel, $morada, $cp, $local);
-            } else {
-                $stmt = $conn->prepare(
-                    "INSERT INTO empresas (nome_empresa, nif, tipo_empresa, email, password_hash, telefone, morada, codigo_postal, localidade)
-                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
-                );
-                $stmt->bind_param("sssssssss", $empresa, $nif, $tipoEmp, $email, $hash, $tel, $morada, $cp, $local);
-            }
+            empresaGarantirVerificacao($conn);
+            $stmt = $conn->prepare(
+                'SELECT
+                    (SELECT COUNT(*) FROM clientes WHERE LOWER(email) = LOWER(?)) +
+                    (SELECT COUNT(*) FROM empresas WHERE LOWER(email) = LOWER(?)) AS total'
+            );
+            $stmt->bind_param('ss', $email, $email);
             $stmt->execute();
+            $emailExiste = (int)$stmt->get_result()->fetch_assoc()['total'] > 0;
             $stmt->close();
 
-            $_SESSION['registo_sucesso'] = $tipo === 'empresa'
-                ? "Pedido enviado! A sua conta de empresa foi criada com sucesso."
-                : "Conta criada com sucesso! Já pode iniciar sessão.";
-            header("Location: login.php");
-            exit;
+            if ($emailExiste) {
+                $erro_servidor = "Já existe uma conta com este email.";
+            } else {
+                $hash = password_hash($pw, PASSWORD_DEFAULT);
+
+                if ($tipo === 'cliente') {
+                    $stmt = $conn->prepare(
+                        "INSERT INTO clientes (nome, email, password_hash, telefone, morada, codigo_postal, localidade)
+                         VALUES (?, ?, ?, ?, ?, ?, ?)"
+                    );
+                    $stmt->bind_param("sssssss", $nome, $email, $hash, $tel, $morada, $cp, $local);
+                } else {
+                    $stmt = $conn->prepare(
+                        "INSERT INTO empresas (nome_empresa, nif, tipo_empresa, email, password_hash, telefone, morada, codigo_postal, localidade, estado_verificacao)
+                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pendente')"
+                    );
+                    $stmt->bind_param("sssssssss", $empresa, $nif, $tipoEmp, $email, $hash, $tel, $morada, $cp, $local);
+                }
+                $stmt->execute();
+                $stmt->close();
+
+                $_SESSION['registo_sucesso'] = $tipo === 'empresa'
+                    ? "Pedido enviado! A conta aguarda verificação por um administrador."
+                    : "Conta criada com sucesso! Já pode iniciar sessão.";
+                header("Location: login.php");
+                exit;
+            }
         } catch (mysqli_sql_exception $e) {
             if ((int)$e->getCode() === 1062) {
                 $erro_servidor = "Já existe uma conta com este email ou NIF.";

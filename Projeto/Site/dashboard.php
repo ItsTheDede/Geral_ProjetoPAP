@@ -34,6 +34,10 @@ function empresaPainelFlash(string $tipo, string $texto): void
 
 try {
     empresaGarantirEstruturaPainel($conn);
+    if (!empresaVerificada($conn, $empresaId) && !eAdmin()) {
+        http_response_code(403);
+        exit('A conta da empresa ainda não foi verificada por um administrador.');
+    }
 
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (!isset($_POST['csrf']) || !is_string($_POST['csrf']) || !csrfValido()) {
