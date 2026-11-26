@@ -8,7 +8,7 @@
 /* ---------- Variáveis ---------- */
 :root{
   --bg:#fff; --bg2:#f0f0f0; --card:#fff; --ink:#000; --txt:#1f1f1f; --muted:#555; --line:#d9d9d9;
-  --edge:#000; --brand:#ffd500; --link:#000; --soft:#fff4a8; --chipbg:#f0f0f0; --head:#fff;
+  --edge:#000; --brand:#0057b8; --link:#000; --soft:#fff4a8; --chipbg:#f0f0f0; --head:#fff;
   --ok:#16a34a; --baixo:#d97706; --esgotado:#dc2626;
   --c1:#0057ff; --c2:#ff2e63; --c3:#00a651;
   --r:6px; --shadow:4px 4px 0 #000;
@@ -380,7 +380,7 @@ footer.foot{background:#000;border-top:3px solid var(--brand);color:#9a9a9a;padd
    TEMAS DE COR (placas de trânsito)
    data-cor define o destaque; data-theme continua a ser claro/escuro
    ========================================================= */
-:root{--on:#000}
+:root{--on:#fff}
 :root[data-cor="amarelo"] {--brand:#ffd500;--on:#000}
 :root[data-cor="azul"]    {--brand:#0057b8;--on:#fff}
 :root[data-cor="vermelho"]{--brand:#d6001c;--on:#fff}

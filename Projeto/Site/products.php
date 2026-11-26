@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/includes/config.php';
 require_once __DIR__ . '/includes/auth.php';
+require_once __DIR__ . '/includes/empresa.php';
 
 /* Caminhos das imagens. Altere aqui se os ficheiros tiverem outro nome ou extensão. */
 $fotoHero  = 'assets/images/social/peças-sobresselentes-idosas-do-carro-do-lote-na-garagem-do-serviço-94477246.svg';
@@ -12,8 +13,13 @@ $produtos = [];
 $erroBD   = '';
 
 try {
-    // Confirma o nome da tabela no phpMyAdmin (aqui: "produtos")
-    $res      = $conn->query("SELECT * FROM produtos ORDER BY nome");
+    empresaGarantirEstruturaPainel($conn);
+    $res      = $conn->query(
+        'SELECT p.Id AS id, p.Nome AS nome, p.Preco AS preco, p.Referencia AS referencia,
+                p.Stock AS stock, p.desconto_tipo, p.desconto_valor, e.nome_empresa AS empresa
+         FROM produtos p LEFT JOIN empresas e ON e.id = p.empresa_id
+         WHERE p.Stock > 0 ORDER BY p.Nome'
+    );
     $produtos = $res->fetch_all(MYSQLI_ASSOC);
 } catch (mysqli_sql_exception $e) {
     error_log("Produtos: " . $e->getMessage());
@@ -60,6 +66,9 @@ if (utilizadorAutenticado()) {
                         </button>
                         <div class="dropdown" id="userDropdown" hidden>
                             <a href="configura.php"><span>⚙️</span> Definições</a>
+                            <?php if (utilizadorAutenticado('empresa')): ?>
+                            <a href="dashboard.php"><span>🏢</span> Painel da empresa</a>
+                            <?php endif; ?>
                             <?php if (eAdmin()): ?>
                             <a href="painel.php"><span>🛠️</span> Painel de administração</a>
                             <?php endif; ?>
@@ -104,9 +113,17 @@ if (utilizadorAutenticado()) {
         <div class="pecas">
         <?php foreach ($produtos as $row): ?>
             <div class="cartao-produto">
-                <h3><?= h($row['nome'] ?? '') ?></h3>
-                <p>Preço: <?= isset($row['preco']) ? h(number_format((float)$row['preco'], 2, ',', ' ')) : '—' ?> €</p>
-                <!-- Adiciona aqui a imagem e o resto do design -->
+                <?php $precoComDesconto = empresaPrecoComDesconto($row); ?>
+                <h3><?= h($row['nome']) ?></h3>
+                <p>
+                    <?php if ($precoComDesconto < (float)$row['preco']): ?>
+                        <del><?= number_format((float)$row['preco'], 2, ',', ' ') ?> €</del>
+                    <?php endif; ?>
+                    Preço: <?= number_format($precoComDesconto, 2, ',', ' ') ?> €
+                </p>
+                <?php if (!empty($row['referencia'])): ?><p>Referência: <?= h($row['referencia']) ?></p><?php endif; ?>
+                <?php if (!empty($row['empresa'])): ?><p>Vendido por <?= h($row['empresa']) ?></p><?php endif; ?>
+                <p><?= (int)$row['stock'] ?> em stock</p>
             </div>
         <?php endforeach; ?>
         <?php if (!$erroBD && !$produtos): ?>

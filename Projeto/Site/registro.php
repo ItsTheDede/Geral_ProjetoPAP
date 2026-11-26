@@ -4,7 +4,7 @@ require_once __DIR__ . '/includes/auth.php';
 
 // Se o utilizador já estiver logado, manda-o para o painel
 if (utilizadorAutenticado()) {
-    header("Location: dashboard.php");
+    header('Location: ' . (utilizadorAutenticado('empresa') ? 'dashboard.php' : 'index.php'));
     exit;
 }
 

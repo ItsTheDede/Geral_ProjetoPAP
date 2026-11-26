@@ -59,6 +59,9 @@ $ativo  = fn(string $p): string => $paginaAtiva === $p ? ' class="active"' : '';
                     </button>
                     <div class="dropdown" id="userDropdown" hidden>
                         <a href="configura.php"><span>⚙️</span> Definições</a>
+                        <?php if (utilizadorAutenticado('empresa')): ?>
+                            <a href="dashboard.php"><span>🏢</span> Painel da empresa</a>
+                        <?php endif; ?>
                         <?php if (eAdmin()): ?>
                             <a href="painel.php"><span>🛠️</span> Painel de administração</a>
                         <?php endif; ?>

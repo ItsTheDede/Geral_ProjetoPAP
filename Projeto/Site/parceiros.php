@@ -16,6 +16,14 @@ $parceiros = [
         'logo'      => 'assets/images/parcerias/GAMIPECAS_Logotipo_2019.svg',
         'site'      => 'https://gamipecas.pt/',
     ],
+    [
+        'nome'      => 'Rodapeças',
+        'tipo'      => 'Loja Local',
+        'descricao' => 'Peças multimarca para automóveis e comerciais.',
+        'local'     => 'Carriço',
+        'logo'      => 'assets/images/parcerias/rodapecas.svg',
+        'site'      => 'https://store.rodapecas.pt/pt',
+    ]
 ];
 
 function iniciais(string $nome): string {
@@ -91,6 +99,9 @@ if (utilizadorAutenticado()) {
                         </button>
                         <div class="dropdown" id="userDropdown" hidden>
                             <a href="configura.php"><span>⚙️</span> Definições</a>
+                            <?php if (utilizadorAutenticado('empresa')): ?>
+                            <a href="dashboard.php"><span>🏢</span> Painel da empresa</a>
+                            <?php endif; ?>
                             <?php if (eAdmin()): ?>
                             <a href="painel.php"><span>🛠️</span> Painel de administração</a>
                             <?php endif; ?>

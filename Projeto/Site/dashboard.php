@@ -1,0 +1,450 @@
+<?php
+require_once __DIR__ . '/includes/config.php';
+require_once __DIR__ . '/includes/auth.php';
+
+exigirLogin('empresa');
+require_once __DIR__ . '/includes/empresa.php';
+
+$empresaId = (int)$_SESSION['user_id'];
+$mensagem = $_SESSION['empresa_flash'] ?? null;
+unset($_SESSION['empresa_flash']);
+
+function empresaPainelRedirecionar(string $url = 'dashboard.php'): void
+{
+    header('Location: ' . $url);
+    exit;
+}
+
+function empresaPainelDecimal($valor): ?float
+{
+    if (!is_scalar($valor)) {
+        return null;
+    }
+    $texto = str_replace(',', '.', trim((string)$valor));
+    if (!preg_match('/^\d{1,8}(?:\.\d{1,2})?$/D', $texto)) {
+        return null;
+    }
+    return (float)$texto;
+}
+
+function empresaPainelFlash(string $tipo, string $texto): void
+{
+    $_SESSION['empresa_flash'] = [$tipo, $texto];
+}
+
+try {
+    empresaGarantirEstruturaPainel($conn);
+
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        if (!isset($_POST['csrf']) || !is_string($_POST['csrf']) || !csrfValido()) {
+            throw new InvalidArgumentException('A sessão expirou. Atualiza a página e tenta novamente.');
+        }
+
+        $acao = is_string($_POST['acao'] ?? null) ? $_POST['acao'] : '';
+        if ($acao === 'guardar_produto') {
+            $id = filter_var($_POST['id'] ?? '', FILTER_VALIDATE_INT);
+            $nome = trim(is_scalar($_POST['nome'] ?? null) ? (string)$_POST['nome'] : '');
+            $referencia = trim(is_scalar($_POST['referencia'] ?? null) ? (string)$_POST['referencia'] : '');
+            $preco = empresaPainelDecimal($_POST['preco'] ?? null);
+            $custo = empresaPainelDecimal($_POST['custo'] ?? null);
+            $stock = filter_var($_POST['stock'] ?? '', FILTER_VALIDATE_INT);
+            $tipoDesconto = is_string($_POST['desconto_tipo'] ?? null) ? $_POST['desconto_tipo'] : '';
+            $valorDesconto = $tipoDesconto === '' ? 0.0 : empresaPainelDecimal($_POST['desconto_valor'] ?? null);
+
+            if ($nome === '' || mb_strlen($nome) > 200 || mb_strlen($referencia) > 50) {
+                throw new InvalidArgumentException('Indica um nome de produto válido e uma referência até 50 caracteres.');
+            }
+            if ($preco === null || $preco <= 0 || $custo === null || $stock === false || $stock < 0) {
+                throw new InvalidArgumentException('Confirma o preço, custo e stock. O preço tem de ser superior a zero.');
+            }
+            if (!in_array($tipoDesconto, ['', 'percent', 'fixed'], true)
+                || ($tipoDesconto !== '' && $valorDesconto === null)
+                || ($valorDesconto !== null && $valorDesconto < 0)
+                || ($tipoDesconto === 'percent' && $valorDesconto > 100)
+                || ($tipoDesconto === 'fixed' && $valorDesconto >= $preco)) {
+                throw new InvalidArgumentException('O desconto deve ser uma percentagem até 100% ou um valor inferior ao preço.');
+            }
+
+            if ($id) {
+                $stmt = $conn->prepare('SELECT Id FROM produtos WHERE Id = ? AND empresa_id = ? LIMIT 1');
+                $stmt->bind_param('ii', $id, $empresaId);
+                $stmt->execute();
+                $existe = (bool)$stmt->get_result()->fetch_assoc();
+                $stmt->close();
+                if (!$existe) {
+                    throw new InvalidArgumentException('O produto não existe ou não pertence à tua empresa.');
+                }
+                $stmt = $conn->prepare(
+                    'UPDATE produtos
+                     SET Nome = ?, Preco = ?, Referencia = ?, Stock = ?, custo = ?, desconto_tipo = ?, desconto_valor = ?
+                     WHERE Id = ? AND empresa_id = ?'
+                );
+                $stmt->bind_param('sdsidsdii', $nome, $preco, $referencia, $stock, $custo, $tipoDesconto, $valorDesconto, $id, $empresaId);
+                $stmt->execute();
+                $stmt->close();
+            } else {
+                $stmt = $conn->prepare(
+                    'INSERT INTO produtos (Nome, Preco, Referencia, Stock, empresa_id, custo, desconto_tipo, desconto_valor)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+                );
+                $stmt->bind_param('sdsiidsd', $nome, $preco, $referencia, $stock, $empresaId, $custo, $tipoDesconto, $valorDesconto);
+                $stmt->execute();
+                $stmt->close();
+            }
+
+            empresaPainelFlash('ok', $id ? 'Produto atualizado.' : 'Produto adicionado e publicado.');
+            empresaPainelRedirecionar('#produtos');
+        } elseif ($acao === 'apagar_produto') {
+            $id = filter_var($_POST['id'] ?? '', FILTER_VALIDATE_INT);
+            if (!$id) {
+                throw new InvalidArgumentException('Produto inválido.');
+            }
+            $stmt = $conn->prepare('DELETE FROM produtos WHERE Id = ? AND empresa_id = ?');
+            $stmt->bind_param('ii', $id, $empresaId);
+            $stmt->execute();
+            $apagado = $stmt->affected_rows === 1;
+            $stmt->close();
+            if (!$apagado) {
+                throw new InvalidArgumentException('O produto não existe ou não pertence à tua empresa.');
+            }
+            empresaPainelFlash('ok', 'Produto removido do catálogo.');
+            empresaPainelRedirecionar('#produtos');
+        } elseif ($acao === 'registar_venda') {
+            $idProduto = filter_var($_POST['produto_id'] ?? '', FILTER_VALIDATE_INT);
+            $quantidade = filter_var($_POST['quantidade'] ?? '', FILTER_VALIDATE_INT);
+            $precoVenda = empresaPainelDecimal($_POST['preco_venda'] ?? null);
+            if (!$idProduto || !$quantidade || $quantidade < 1 || $precoVenda === null) {
+                throw new InvalidArgumentException('Indica um produto, quantidade e preço de venda válidos.');
+            }
+
+            $conn->begin_transaction();
+            try {
+                $stmt = $conn->prepare(
+                    'SELECT Nome, Stock, custo FROM produtos WHERE Id = ? AND empresa_id = ? FOR UPDATE'
+                );
+                $stmt->bind_param('ii', $idProduto, $empresaId);
+                $stmt->execute();
+                $produto = $stmt->get_result()->fetch_assoc();
+                $stmt->close();
+                if (!$produto) {
+                    throw new InvalidArgumentException('O produto selecionado não pertence à tua empresa.');
+                }
+                if ((int)$produto['Stock'] < $quantidade) {
+                    throw new InvalidArgumentException('Não existe stock suficiente para registar esta venda.');
+                }
+
+                $stmt = $conn->prepare('UPDATE produtos SET Stock = Stock - ? WHERE Id = ? AND empresa_id = ?');
+                $stmt->bind_param('iii', $quantidade, $idProduto, $empresaId);
+                $stmt->execute();
+                $stmt->close();
+
+                $nomeProduto = (string)$produto['Nome'];
+                $custoUnitario = (float)$produto['custo'];
+                $stmt = $conn->prepare(
+                    'INSERT INTO vendas_empresa (empresa_id, produto_id, produto_nome, quantidade, preco_unitario, custo_unitario)
+                     VALUES (?, ?, ?, ?, ?, ?)'
+                );
+                $stmt->bind_param('iisidd', $empresaId, $idProduto, $nomeProduto, $quantidade, $precoVenda, $custoUnitario);
+                $stmt->execute();
+                $stmt->close();
+                $conn->commit();
+            } catch (Throwable $e) {
+                $conn->rollback();
+                throw $e;
+            }
+
+            empresaPainelFlash('ok', 'Venda registada e stock atualizado.');
+            empresaPainelRedirecionar('#vendas');
+        } else {
+            throw new InvalidArgumentException('Ação não reconhecida.');
+        }
+    }
+
+    $stmt = $conn->prepare(
+        'SELECT Id AS id, Nome AS nome, Preco AS preco, Referencia AS referencia, Stock AS stock,
+                custo, desconto_tipo, desconto_valor
+         FROM produtos WHERE empresa_id = ? ORDER BY Id DESC'
+    );
+    $stmt->bind_param('i', $empresaId);
+    $stmt->execute();
+    $produtos = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+    $stmt->close();
+
+    $stmt = $conn->prepare(
+        'SELECT COALESCE(SUM(quantidade * preco_unitario), 0) AS receita,
+                COALESCE(SUM(quantidade * custo_unitario), 0) AS custos,
+                COUNT(*) AS vendas
+         FROM vendas_empresa WHERE empresa_id = ?'
+    );
+    $stmt->bind_param('i', $empresaId);
+    $stmt->execute();
+    $resumo = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+
+    $stmt = $conn->prepare(
+        'SELECT produto_nome, quantidade, preco_unitario, custo_unitario, criado_em
+         FROM vendas_empresa WHERE empresa_id = ? ORDER BY criado_em DESC, id DESC LIMIT 10'
+    );
+    $stmt->bind_param('i', $empresaId);
+    $stmt->execute();
+    $vendas = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+    $stmt->close();
+} catch (InvalidArgumentException $e) {
+    empresaPainelFlash('erro', $e->getMessage());
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        empresaPainelRedirecionar();
+    }
+    $erroPainel = $e->getMessage();
+} catch (mysqli_sql_exception $e) {
+    error_log('Painel da empresa: ' . $e->getMessage());
+    http_response_code(500);
+    $erroPainel = APP_DEBUG ? 'Erro de base de dados: ' . $e->getMessage() : 'Não foi possível carregar o painel neste momento.';
+}
+
+if (isset($produtos)) {
+    $margemStock = 0.0;
+    $stockTotal = 0;
+    foreach ($produtos as $produto) {
+        $stock = (int)$produto['stock'];
+        $stockTotal += $stock;
+        $margemStock += (empresaPrecoComDesconto($produto) - (float)$produto['custo']) * $stock;
+    }
+}
+$receita = (float)($resumo['receita'] ?? 0);
+$custos = (float)($resumo['custos'] ?? 0);
+$lucroBruto = $receita - $custos;
+$produtoEditar = null;
+if (isset($produtos) && isset($_GET['editar']) && filter_var($_GET['editar'], FILTER_VALIDATE_INT)) {
+    foreach ($produtos as $produto) {
+        if ((int)$produto['id'] === (int)$_GET['editar']) {
+            $produtoEditar = $produto;
+            break;
+        }
+    }
+}
+?>
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Painel da empresa · LAM</title>
+    <script>try{var d=document.documentElement,t=localStorage.getItem('lisam-theme'),c=localStorage.getItem('lisam-cor');if(t)d.dataset.theme=t;if(c)d.dataset.cor=c}catch(e){}</script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="src/backgroud.css">
+    <style>
+        .empresa-main{padding:42px 0 80px}
+        .empresa-title{display:flex;justify-content:space-between;align-items:end;gap:20px;margin-bottom:28px}
+        .empresa-title h1{margin:0;font-size:clamp(2rem,4vw,3rem)}
+        .empresa-title p{margin:6px 0 0;color:var(--muted)}
+        .empresa-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:34px}
+        .empresa-card,.empresa-box{background:var(--card);border:2px solid var(--edge);border-radius:var(--r);box-shadow:4px 4px 0 var(--edge);padding:20px}
+        .empresa-card span{display:block;color:var(--muted);font-size:.88rem;font-weight:700}
+        .empresa-card strong{display:block;margin:8px 0;font-size:clamp(1.35rem,2.4vw,2rem);line-height:1.15}
+        .empresa-card small{color:var(--muted)}
+        .empresa-columns{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(300px,.9fr);gap:22px;align-items:start}
+        .empresa-box{margin-bottom:22px}
+        .empresa-box h2{margin:0 0 18px;font-size:1.35rem}
+        .empresa-form{display:grid;grid-template-columns:1fr 1fr;gap:13px}
+        .empresa-form label{display:grid;gap:6px;font-size:.9rem;font-weight:700}
+        .empresa-form input,.empresa-form select{width:100%;padding:11px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--txt);font:inherit}
+        .empresa-form .wide{grid-column:1/-1}
+        .empresa-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+        .empresa-actions form{margin:0}
+        .empresa-small{font-size:.82rem;color:var(--muted)}
+        .empresa-table-wrap{overflow-x:auto}
+        .empresa-table{width:100%;border-collapse:collapse;font-size:.92rem}
+        .empresa-table th,.empresa-table td{text-align:left;padding:11px 9px;border-bottom:1px solid var(--line);vertical-align:middle}
+        .empresa-table th{color:var(--muted);font-size:.78rem;text-transform:uppercase}
+        .empresa-price del{display:block;color:var(--muted);font-size:.8rem}
+        .empresa-alert{padding:13px 16px;border:2px solid var(--brand);border-radius:var(--r);margin-bottom:22px}
+        .empresa-alert.erro{border-color:var(--esgotado)}
+        .empresa-empty{padding:16px 0;color:var(--muted)}
+        @media(max-width:900px){.empresa-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.empresa-columns{grid-template-columns:1fr}}
+        @media(max-width:560px){.empresa-title{align-items:start;flex-direction:column}.empresa-grid{gap:10px}.empresa-card{padding:14px}.empresa-form{grid-template-columns:1fr}.empresa-form .wide{grid-column:auto}}
+    </style>
+</head>
+<body>
+<header class="top">
+    <div class="top-inner">
+        <a href="index.php" class="brand">
+            <span class="mark"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1-2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1 2.1"/></svg></span>
+            <span>L<b>AM</b></span>
+        </a>
+        <nav>
+            <a href="index.php">Loja</a>
+            <a href="#produtos">Produtos</a>
+            <a href="#vendas">Vendas</a>
+            <button class="theme" id="tema" type="button" aria-label="Alternar tema claro/escuro">🌙</button>
+            <a href="logout.php" class="cta">Terminar sessão</a>
+        </nav>
+    </div>
+</header>
+
+<main class="wrap empresa-main">
+    <div class="empresa-title">
+        <div>
+            <h1>Painel da empresa</h1>
+            <p>Gere o catálogo, acompanha as vendas e consulta as margens.</p>
+        </div>
+    </div>
+
+    <?php if (!empty($erroPainel)): ?>
+        <div class="empresa-alert erro" role="alert"><?= h($erroPainel) ?></div>
+    <?php endif; ?>
+    <?php if ($mensagem): ?>
+        <div class="empresa-alert <?= ($mensagem[0] ?? '') === 'erro' ? 'erro' : '' ?>" role="<?= ($mensagem[0] ?? '') === 'erro' ? 'alert' : 'status' ?>"><?= h($mensagem[1] ?? '') ?></div>
+    <?php endif; ?>
+
+    <?php if (isset($produtos)): ?>
+    <section class="empresa-grid" aria-label="Resumo da empresa">
+        <div class="empresa-card"><span>Receita registada</span><strong><?= number_format($receita, 2, ',', ' ') ?> €</strong><small>Vendas que registaste</small></div>
+        <div class="empresa-card"><span>Lucro bruto registado</span><strong><?= number_format($lucroBruto, 2, ',', ' ') ?> €</strong><small>Receita menos custo das peças</small></div>
+        <div class="empresa-card"><span>Margem potencial em stock</span><strong><?= number_format($margemStock, 2, ',', ' ') ?> €</strong><small>Ao preço atual, antes de despesas e impostos</small></div>
+        <div class="empresa-card"><span>Produtos / unidades</span><strong><?= count($produtos) ?> / <?= $stockTotal ?></strong><small><?= (int)($resumo['vendas'] ?? 0) ?> vendas registadas</small></div>
+    </section>
+
+    <div class="empresa-columns">
+        <section class="empresa-box" id="produtos">
+            <h2><?= $produtoEditar ? 'Editar produto' : 'Adicionar produto' ?></h2>
+            <form class="empresa-form" method="post" action="dashboard.php#produtos">
+                <?= csrfCampo() ?>
+                <input type="hidden" name="acao" value="guardar_produto">
+                <input type="hidden" name="id" value="<?= h((string)($produtoEditar['id'] ?? '')) ?>">
+                <label class="wide">Nome do produto
+                    <input name="nome" maxlength="200" required value="<?= h($produtoEditar['nome'] ?? '') ?>">
+                </label>
+                <label>Referência
+                    <input name="referencia" maxlength="50" value="<?= h($produtoEditar['referencia'] ?? '') ?>">
+                </label>
+                <label>Stock disponível
+                    <input type="number" name="stock" min="0" step="1" required value="<?= h((string)($produtoEditar['stock'] ?? '0')) ?>">
+                </label>
+                <label>Preço de venda (€)
+                    <input type="number" name="preco" min="0.01" step="0.01" required value="<?= h((string)($produtoEditar['preco'] ?? '')) ?>">
+                </label>
+                <label>Custo de compra (€)
+                    <input type="number" name="custo" min="0" step="0.01" required value="<?= h((string)($produtoEditar['custo'] ?? '0.00')) ?>">
+                </label>
+                <label>Tipo de desconto
+                    <select name="desconto_tipo">
+                        <option value="" <?= empty($produtoEditar['desconto_tipo']) ? 'selected' : '' ?>>Sem desconto</option>
+                        <option value="percent" <?= ($produtoEditar['desconto_tipo'] ?? '') === 'percent' ? 'selected' : '' ?>>Percentagem</option>
+                        <option value="fixed" <?= ($produtoEditar['desconto_tipo'] ?? '') === 'fixed' ? 'selected' : '' ?>>Valor fixo (€)</option>
+                    </select>
+                </label>
+                <label>Valor do desconto
+                    <input type="number" name="desconto_valor" min="0" step="0.01" value="<?= h((string)($produtoEditar['desconto_valor'] ?? '0.00')) ?>">
+                </label>
+                <div class="empresa-actions wide">
+                    <button class="btn btn-primary" type="submit"><?= $produtoEditar ? 'Guardar alterações' : 'Publicar produto' ?></button>
+                    <?php if ($produtoEditar): ?><a href="dashboard.php#produtos">Cancelar edição</a><?php endif; ?>
+                </div>
+            </form>
+
+            <h2 style="margin-top:32px">Os teus produtos</h2>
+            <?php if (!$produtos): ?>
+                <p class="empresa-empty">Ainda não adicionaste produtos.</p>
+            <?php else: ?>
+                <div class="empresa-table-wrap">
+                    <table class="empresa-table">
+                        <thead><tr><th>Produto</th><th>Preço</th><th>Stock</th><th>Ações</th></tr></thead>
+                        <tbody>
+                        <?php foreach ($produtos as $produto): $precoAtual = empresaPrecoComDesconto($produto); ?>
+                            <tr>
+                                <td><strong><?= h($produto['nome']) ?></strong><br><span class="empresa-small"><?= h($produto['referencia'] ?: 'Sem referência') ?></span></td>
+                                <td class="empresa-price">
+                                    <?php if ($precoAtual < (float)$produto['preco']): ?><del><?= number_format((float)$produto['preco'], 2, ',', ' ') ?> €</del><?php endif; ?>
+                                    <?= number_format($precoAtual, 2, ',', ' ') ?> €
+                                </td>
+                                <td><?= (int)$produto['stock'] ?></td>
+                                <td><div class="empresa-actions">
+                                    <a href="dashboard.php?editar=<?= (int)$produto['id'] ?>#produtos">Editar</a>
+                                    <form method="post" action="dashboard.php#produtos" onsubmit="return confirm('Remover este produto do catálogo?')">
+                                        <?= csrfCampo() ?><input type="hidden" name="acao" value="apagar_produto"><input type="hidden" name="id" value="<?= (int)$produto['id'] ?>">
+                                        <button class="btn btn-ghost" type="submit">Remover</button>
+                                    </form>
+                                </div></td>
+                            </tr>
+                        <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+            <?php endif; ?>
+        </section>
+
+        <div>
+            <section class="empresa-box" id="vendas">
+                <h2>Registar venda</h2>
+                <?php if (!$produtos): ?>
+                    <p class="empresa-empty">Adiciona um produto antes de registar uma venda.</p>
+                <?php else: ?>
+                    <form class="empresa-form" method="post" action="dashboard.php#vendas">
+                        <?= csrfCampo() ?><input type="hidden" name="acao" value="registar_venda">
+                        <label class="wide">Produto
+                            <select name="produto_id" id="vendaProduto" required>
+                                <?php foreach ($produtos as $produto): ?>
+                                    <option value="<?= (int)$produto['id'] ?>" data-preco="<?= number_format(empresaPrecoComDesconto($produto), 2, '.', '') ?>" <?= (int)$produto['stock'] < 1 ? 'disabled' : '' ?>>
+                                        <?= h($produto['nome']) ?> · <?= (int)$produto['stock'] ?> em stock
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
+                        </label>
+                        <label>Quantidade
+                            <input type="number" name="quantidade" min="1" step="1" value="1" required>
+                        </label>
+                        <label>Preço vendido por unidade (€)
+                            <input type="number" name="preco_venda" id="precoVenda" min="0" step="0.01" required>
+                        </label>
+                        <p class="empresa-small wide">O preço sugerido inclui o desconto do produto. Podes alterá-lo para refletir o valor efetivamente vendido.</p>
+                        <div class="empresa-actions wide"><button class="btn btn-primary" type="submit">Guardar venda</button></div>
+                    </form>
+                <?php endif; ?>
+            </section>
+
+            <section class="empresa-box">
+                <h2>Vendas recentes</h2>
+                <?php if (!$vendas): ?>
+                    <p class="empresa-empty">Ainda não há vendas registadas.</p>
+                <?php else: ?>
+                    <div class="empresa-table-wrap">
+                        <table class="empresa-table">
+                            <thead><tr><th>Produto / data</th><th>Qtd.</th><th>Receita</th><th>Lucro bruto</th></tr></thead>
+                            <tbody>
+                            <?php foreach ($vendas as $venda): $lucroVenda = ((float)$venda['preco_unitario'] - (float)$venda['custo_unitario']) * (int)$venda['quantidade']; ?>
+                                <tr>
+                                    <td><?= h($venda['produto_nome']) ?><br><span class="empresa-small"><?= date('d/m/Y H:i', strtotime($venda['criado_em'])) ?></span></td>
+                                    <td><?= (int)$venda['quantidade'] ?></td>
+                                    <td><?= number_format((float)$venda['preco_unitario'] * (int)$venda['quantidade'], 2, ',', ' ') ?> €</td>
+                                    <td><?= number_format($lucroVenda, 2, ',', ' ') ?> €</td>
+                                </tr>
+                            <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                    <p class="empresa-small">Lucro bruto = preço de venda menos custo da peça, sem despesas ou impostos.</p>
+                <?php endif; ?>
+            </section>
+        </div>
+    </div>
+    <?php endif; ?>
+</main>
+<script>
+const produtoVenda = document.getElementById('vendaProduto');
+const precoVenda = document.getElementById('precoVenda');
+function atualizarPrecoVenda() {
+    if (!produtoVenda || !precoVenda) return;
+    const opcao = produtoVenda.options[produtoVenda.selectedIndex];
+    if (opcao && !precoVenda.dataset.editado) precoVenda.value = opcao.dataset.preco || '';
+}
+if (produtoVenda) produtoVenda.addEventListener('change', function () {
+    if (precoVenda) delete precoVenda.dataset.editado;
+    atualizarPrecoVenda();
+});
+if (precoVenda) precoVenda.addEventListener('input', function () { precoVenda.dataset.editado = 'true'; });
+atualizarPrecoVenda();
+</script>
+<script src="src/animations.js"></script>
+</body>
+</html>

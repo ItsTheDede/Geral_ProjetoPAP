@@ -168,8 +168,7 @@ window.LAM = (function () {
   // "logo" = nome do ficheiro dentro de PASTA_LOGOS.
   // Se o ficheiro não existir, o cartão mostra a sigla automaticamente.
   const parceiros = [
-    {cor:'c1', nome:'Samiparts', sigla:'SP', logo:'samiparts.svg',               desc:'Peças originais e equivalentes', local:'Flandes',        nota:'4.8'},
-    {cor:'c2', nome:'Guipeças',  sigla:'GP', logo:'guipecas.svg',                desc:'Peças multimarca',              local:'Marinha Grande', nota:'4.6'},
+    {cor:'c2', nome:'Rodapeças',  sigla:'RP', logo:'rodapecas.svg',                desc:'Peças multimarca',              local:'Carriço', nota:'4.6'},
     {cor:'c3', nome:'Gamipeças', sigla:'GA', logo:'GAMIPECAS_Logotipo_2019.svg', desc:'Peças e acessórios',            local:'Pombal',         nota:'4.9'}
   ];
 
@@ -180,8 +179,8 @@ window.LAM = (function () {
   ];
   const iconeCat = Object.fromEntries(categorias);
   const pecas = [
-    {titulo:'Alternador 90A',           ref:'ALT-5540', cat:'Elétrica',      loja:'Guipeças',  cor:'c2', preco:210, estado:'Recondicionado'},
-    {titulo:'Radiador de água',         ref:'RAD-3302', cat:'Arrefecimento', loja:'Guipeças',  cor:'c2', preco:140, estado:'Novo'},
+    {titulo:'Alternador 90A',           ref:'ALT-5540', cat:'Elétrica',      loja:'Rodapeças',  cor:'c2', preco:210, estado:'Recondicionado'},
+    {titulo:'Radiador de água',         ref:'RAD-3302', cat:'Arrefecimento', loja:'Rodapeças',  cor:'c2', preco:140, estado:'Novo'},
     {titulo:'Farol dianteiro esquerdo', ref:'FAR-9910', cat:'Iluminação',    loja:'Gamipeças', cor:'c3', preco:320, estado:'Novo'},
     {titulo:'Pneu 205/55 R16',          ref:'PNE-4408', cat:'Pneus',         loja:'Gamipeças', cor:'c3', preco:85,  estado:'Novo'}
   ];
