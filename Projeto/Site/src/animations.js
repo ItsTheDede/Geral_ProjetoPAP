@@ -11,7 +11,7 @@
 window.LAM = (function () {
   const $ = s => document.querySelector(s);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const eur = v => new Intl.NumberFormat('pt-PT').format(v) + ' €';
+  const eur = v => new Intl.NumberFormat('pt-PT', {minimumFractionDigits:2, maximumFractionDigits:2}).format(v) + ' €';
 
   function toast(msg, ms = 2400) {
     const t = $('#toast'); if (!t) return;
@@ -103,9 +103,29 @@ window.LAM = (function () {
     document.addEventListener('keydown', e => { if (e.key === 'Escape') fechar(); });
   })();
 
-  /* Menu móvel */
-  const burger = $('.burger'), nav = $('.top nav');
-  if (burger && nav) burger.addEventListener('click', () => nav.classList.toggle('open'));
+  /* Menu principal */
+  const burger = $('.burger'), nav = $('#siteMenu');
+  if (burger && nav) {
+    const fecharMenu = () => {
+      nav.hidden = true;
+      burger.setAttribute('aria-expanded', 'false');
+      burger.setAttribute('aria-label', 'Abrir menu');
+    };
+    burger.addEventListener('click', e => {
+      e.stopPropagation();
+      nav.hidden = !nav.hidden;
+      burger.setAttribute('aria-expanded', nav.hidden ? 'false' : 'true');
+      burger.setAttribute('aria-label', nav.hidden ? 'Abrir menu' : 'Fechar menu');
+    });
+    nav.addEventListener('click', e => e.stopPropagation());
+    document.addEventListener('click', fecharMenu);
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && !nav.hidden) {
+        fecharMenu();
+        burger.focus();
+      }
+    });
+  }
 
   /* Tema claro/escuro */
   const temaBtn = $('#tema');
@@ -157,10 +177,15 @@ window.LAM = (function () {
   const { $, esc, eur, toast, contar } = window.LAM;
 
   /* ===== Dados ===== */
-  const categorias = [
+  const categoriasBase = [
     ['Motor','⚙️'],['Travagem','🛑'],['Suspensão','🔩'],['Elétrica','⚡'],
     ['Arrefecimento','❄️'],['Iluminação','💡'],['Pneus','🛞'],['Carroçaria','🚗']
   ];
+  const iconesCategoria = Object.fromEntries(categoriasBase);
+  const categoriasBD = Array.isArray(window.LAM_DATA?.categorias) ? window.LAM_DATA.categorias : [];
+  const categorias = categoriasBD.length
+    ? categoriasBD.map(c => [c.nome, iconesCategoria[c.nome] || '🔧'])
+    : categoriasBase;
 
   // Pasta dos logótipos dos parceiros (relativa à index.php)
   const PASTA_LOGOS = 'assets/images/parcerias/';
@@ -178,15 +203,9 @@ window.LAM = (function () {
     {nome:'Gamipeças', sigla:'GA', cor:'#00a651', tipo:'Loja', info:'Rua da Tojeira, n.º 6 Cabeço, 3105-056 Carriço', coords:[39.924999, -8.634366]}
   ];
   const iconeCat = Object.fromEntries(categorias);
-  const pecas = [
-    {titulo:'Alternador 90A',           ref:'ALT-5540', cat:'Elétrica',      loja:'Rodapeças',  cor:'c2', preco:210, estado:'Recondicionado'},
-    {titulo:'Radiador de água',         ref:'RAD-3302', cat:'Arrefecimento', loja:'Rodapeças',  cor:'c2', preco:140, estado:'Novo'},
-    {titulo:'Farol dianteiro esquerdo', ref:'FAR-9910', cat:'Iluminação',    loja:'Gamipeças', cor:'c3', preco:320, estado:'Novo'},
-    {titulo:'Pneu 205/55 R16',          ref:'PNE-4408', cat:'Pneus',         loja:'Gamipeças', cor:'c3', preco:85,  estado:'Novo'}
-  ];
+  const pecas = Array.isArray(window.LAM_DATA?.ofertas) ? window.LAM_DATA.ofertas : [];
 
   let catAtiva = '', estAtivo = '';
-  const reservadas = new Set();
 
   const irParaPecas = () => { const s = document.querySelector('#pecas'); if (s) s.scrollIntoView({behavior:'smooth'}); };
 
@@ -195,7 +214,7 @@ window.LAM = (function () {
   if (statsEl) {
     statsEl.innerHTML = `
       <div><b data-count="${parceiros.length}">0</b><span>Empresas parceiras</span></div>
-      <div><b data-count="${pecas.length}">0</b><span>Peças em catálogo</span></div>
+      <div><b data-count="${pecas.length}">0</b><span>Ofertas disponíveis</span></div>
       <div><b data-count="30" data-suf=" km">0</b><span>Raio de entrega</span></div>
       <div><b>Hoje</b><span>Entrega no próprio dia</span></div>`;
     contar(statsEl);
@@ -299,7 +318,7 @@ window.LAM = (function () {
     const qEl = $('#q'), oEl = $('#ordem');
     const raw = qEl ? qEl.value.trim() : '', q = raw.toLowerCase(), ord = oEl ? oEl.value : '';
     let lista = pecas.filter(p =>
-      (!q || (p.titulo+' '+p.ref+' '+p.loja+' '+p.cat+' '+p.estado).toLowerCase().includes(q)) &&
+      (!q || (p.titulo+' '+p.marca_peca+' '+p.ref+' '+p.referencias_oem+' '+p.loja+' '+p.cat+' '+p.estado).toLowerCase().includes(q)) &&
       (!catAtiva || p.cat === catAtiva) &&
       (!estAtivo || p.estado === estAtivo));
     if (ord) lista = [...lista].sort((a,b) => ord === 'asc' ? a.preco-b.preco : b.preco-a.preco);
@@ -313,22 +332,25 @@ window.LAM = (function () {
 
     const box = $('#pecasGrid');
     if (!lista.length) {
-      box.innerHTML = '<div class="vazio-box"><b>🔍</b>Sem resultados. Tente outra pesquisa ou limpe os filtros.<br><button class="btn btn-ghost" type="button" id="limpar">Limpar filtros</button></div>';
+      box.innerHTML = `<div class="vazio-box"><b>🔍</b>${pecas.length ? 'Sem resultados. Tente outra pesquisa ou limpe os filtros.' : 'Ainda não existem ofertas ativas com stock.'}${pecas.length ? '<br><button class="btn btn-ghost" type="button" id="limpar">Limpar filtros</button>' : ''}</div>`;
       const l = $('#limpar'); if (l) l.addEventListener('click', limparFiltros);
       return;
     }
     box.innerHTML = lista.map((p, n) => {
-      const r = reservadas.has(p.ref);
+      const icone = iconeCat[p.cat] || '🔧';
+      const imagem = p.imagem
+        ? `<img src="${esc(p.imagem)}" alt="" loading="lazy" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span class="em" hidden>${icone}</span>`
+        : `<span class="em">${icone}</span>`;
       return `
       <article class="peca c-${p.cor}" style="--i:${n}">
-        <div class="foto"><strong>${esc(p.estado)}</strong><small>Hoje</small><span class="em">${iconeCat[p.cat] || '🔧'}</span></div>
+        <div class="foto"><strong>${esc(p.estado)}</strong>${imagem}</div>
         <div class="pb">
           <h3>${esc(p.titulo)}</h3>
-          <p class="ref"><span class="plate"><span>${esc(p.ref)}</span></span>${esc(p.cat)}</p>
-          <p class="loja">${esc(p.loja)}</p>
+          <p class="ref"><span class="plate"><span>${esc(p.ref)}</span></span>${esc(p.cat)} · ${esc(p.marca_peca)}</p>
+          <p class="loja">${esc(p.loja)} · ${Number(p.quantidade_stock)} em stock</p>
           <div class="pf">
-            <span class="preco">${eur(p.preco)}</span>
-            <button class="res${r?' ok':''}" type="button" data-ref="${esc(p.ref)}"${r?' disabled':''}>${r?'Reservado ✓':'Reservar'}</button>
+            <span class="preco">${eur(p.preco)}<small> com IVA</small></span>
+            <a class="btn btn-primary" href="mailto:${esc(p.email_empresa)}?subject=${encodeURIComponent('Pedido de informação: ' + p.titulo)}">Contactar</a>
           </div>
         </div>
       </article>`;
@@ -338,18 +360,12 @@ window.LAM = (function () {
   const formProcura = $('#formProcura');
   if (formProcura) formProcura.addEventListener('submit', e => {
     e.preventDefault(); // evita recarregar a página
+    const buscaHero = $('#hero-q'), buscaCabecalho = $('#q');
+    if (buscaHero && buscaCabecalho) buscaCabecalho.value = buscaHero.value;
     catAtiva = ''; renderPecas(); irParaPecas();
   });
   const qEl = $('#q'); if (qEl) qEl.addEventListener('input', renderPecas);
   const ordemEl = $('#ordem'); if (ordemEl) ordemEl.addEventListener('change', renderPecas);
-  const gridEl = $('#pecasGrid');
-  if (gridEl) gridEl.addEventListener('click', e => {
-    const b = e.target.closest('.res'); if (!b || b.disabled) return;
-    reservadas.add(b.dataset.ref);
-    b.classList.add('ok'); b.textContent = 'Reservado ✓'; b.disabled = true;
-    toast('Peça reservada! Receberá confirmação por email.');
-  });
-
   renderPecas();
 })();
 
@@ -378,14 +394,14 @@ window.LAM = (function () {
       empresa: {
         eyebrow: 'Área de parceiros',
         titulo: 'Bem-vindo de volta à <span class="gtext">oficina</span>.',
-        texto: 'Entre na sua conta para reservar peças auto, acompanhar encomendas e levantar na loja ou receber no próprio dia.',
+        texto: 'Entre na sua conta para pesquisar peças auto e contactar diretamente as empresas parceiras.',
         sub: 'Acesso para oficinas e empresas parceiras.',
         emailPh: 'oficina@exemplo.pt'
       },
       cliente: {
         eyebrow: 'Área de cliente',
         titulo: 'Bem-vindo de volta à <span class="gtext">estrada</span>.',
-        texto: 'Entre na sua conta para pesquisar peças auto, guardar reservas e levantar junto de quem tem stock, perto de si.',
+        texto: 'Entre na sua conta para pesquisar peças auto e contactar diretamente quem tem stock perto de si.',
         sub: 'Acesso para clientes particulares.',
         emailPh: 'cliente@exemplo.pt'
       }
@@ -454,13 +470,13 @@ window.LAM = (function () {
     const textos = {
       empresa: {
         titulo: 'Junte a sua oficina à <span class="gtext">rede LAM</span>.',
-        texto: 'Crie a conta da sua empresa e comece a pesquisar, reservar e receber peças auto das empresas parceiras do distrito de Leiria.',
+        texto: 'Crie a conta da sua empresa e comece a pesquisar peças auto e contactar as empresas parceiras do distrito de Leiria.',
         sub: 'Pedido de acesso para empresas e oficinas.',
         nome: 'Responsável', emailPh: 'geral@oficina.pt', btn: 'Pedir acesso'
       },
       cliente: {
         titulo: 'Encontre a peça certa, <span class="gtext">perto de si</span>.',
-        texto: 'Crie a sua conta de cliente para pesquisar e reservar peças auto junto das empresas parceiras do distrito de Leiria.',
+        texto: 'Crie a sua conta para pesquisar peças auto e contactar as empresas parceiras do distrito de Leiria.',
         sub: 'Conta de cliente particular.',
         nome: 'Nome', emailPh: 'nome@email.pt', btn: 'Criar conta'
       }

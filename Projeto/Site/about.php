@@ -43,43 +43,7 @@ if (utilizadorAutenticado()) {
     </style>
 </head>
 <body>
-    <header class="top">
-    <div class="top-inner">
-        <a href="index.php" class="brand"><span class="mark"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg></span><span>L<b>AM</b></span></a>
-        <span class="plate hide-s"><span>PEÇAS AUTO</span></span>
-        <button class="burger" aria-label="Menu">☰</button>
-        <nav>
-        <a href="index.php">Início</a>
-        <a href="products.php">Produtos</a>
-        <a href="parceiros.php">Parcerias</a>
-        <a href="about.php" class="active" aria-current="page">Sobre o projeto</a>
-        <button class="theme" id="tema" type="button" aria-label="Alternar tema claro/escuro">🌙</button>
-        <?php if (utilizadorAutenticado()): ?>
-                    <div class="user-menu">
-                        <button class="user-btn" id="userBtn" type="button" aria-haspopup="true" aria-expanded="false">
-                            <span class="avatar">👤</span>
-                            <span class="nome"><?= h($nomeUtilizador) ?></span>
-                            <span class="seta">▼</span>
-                        </button>
-                        <div class="dropdown" id="userDropdown" hidden>
-                            <a href="configura.php"><span>⚙️</span> Definições</a>
-                            <?php if (utilizadorAutenticado('empresa')): ?>
-                            <a href="dashboard.php"><span>🏢</span> Painel da empresa</a>
-                            <?php endif; ?>
-                            <?php if (eAdmin()): ?>
-                            <a href="painel.php"><span>🛠️</span> Painel de administração</a>
-                            <?php endif; ?>
-                            <a href="logout.php" class="sair"><span>🚪</span> Terminar sessão</a>
-                        </div>
-                    </div><!-- fecha .user-menu -->
-                <?php else: ?>
-                    <!-- Botões para quem não está logado -->
-                    <a href="login.php" class="cta">Entrar</a>
-                    <a href="registro.php" class="cta btn-ghost" style="margin-left: 6px;">Criar conta</a>
-                <?php endif; ?>
-        </nav>
-    </div>
-    </header>
+    <?php $paginaAtiva = 'sobre'; require __DIR__ . '/cabecalho.php'; ?>
 
     <div class="hazard"></div>
 
@@ -161,8 +125,8 @@ if (utilizadorAutenticado()) {
         </div>
         <div class="passos">
         <div class="passo rv"><span class="n">1</span><div class="pi">🔎</div><h3>Pesquise</h3><p>Procure por referência OEM, peça ou categoria em todo o stock dos parceiros.</p></div>
-        <div class="passo rv"><span class="n">2</span><div class="pi">🛒</div><h3>Reserve</h3><p>Reserve a peça com um clique. A loja confirma a disponibilidade.</p></div>
-        <div class="passo rv"><span class="n">3</span><div class="pi">🚚</div><h3>Levante ou receba</h3><p>Levante na loja mais próxima ou receba na oficina no próprio dia, num raio de 30 km.</p></div>
+        <div class="passo rv"><span class="n">2</span><div class="pi">✉️</div><h3>Contacte</h3><p>Contacte diretamente a empresa para confirmar a disponibilidade e combinar a compra.</p></div>
+        <div class="passo rv"><span class="n">3</span><div class="pi">🚚</div><h3>Levante ou receba</h3><p>Combine o levantamento na loja ou a entrega diretamente com a empresa.</p></div>
         </div>
     </section>
 
@@ -189,7 +153,7 @@ if (utilizadorAutenticado()) {
             </details>
             <details>
                 <summary>As peças usadas e recondicionadas têm garantia?</summary>
-                <p>As condições de garantia são definidas por cada empresa e devem ser confirmadas com a loja ao reservar a peça.</p>
+                <p>As condições de garantia são definidas por cada empresa e devem ser confirmadas diretamente com a loja.</p>
             </details>
             <details>
                 <summary>Sou uma empresa de peças. Como posso aderir?</summary>
@@ -213,6 +177,5 @@ if (utilizadorAutenticado()) {
     </footer>
 
     <script src="src/animations.js"></script>
-    <script src="src/cores.js"></script>
 </body>
 </html>

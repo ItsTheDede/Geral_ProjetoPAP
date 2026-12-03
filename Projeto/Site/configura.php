@@ -324,6 +324,5 @@ $cabecalhoJs = true; // esta página não carrega animations.js
     <a href="index.php" class="btn btn-primary">Voltar ao início</a>
 </main>
 
-<script src="src/cores.js"></script>
 </body>
 </html>

@@ -27,17 +27,29 @@ function empresaPainelDecimal($valor): ?float
     return (float)$texto;
 }
 
+function empresaPainelInteiro($valor)
+{
+    return is_scalar($valor) ? filter_var((string)$valor, FILTER_VALIDATE_INT) : false;
+}
+
 function empresaPainelFlash(string $tipo, string $texto): void
 {
     $_SESSION['empresa_flash'] = [$tipo, $texto];
 }
 
 try {
-    empresaGarantirEstruturaPainel($conn);
+    empresaGarantirVerificacao($conn);
     if (!empresaVerificada($conn, $empresaId) && !eAdmin()) {
         http_response_code(403);
         exit('A conta da empresa ainda não foi verificada por um administrador.');
     }
+
+    $produtosMestre = $conn->query(
+        'SELECT pm.id, pm.titulo, pm.marca_peca, pm.ref_fabricante, c.nome AS categoria
+         FROM produtos_mestre pm
+         INNER JOIN categorias c ON c.id = pm.categoria_id
+         ORDER BY pm.titulo'
+    )->fetch_all(MYSQLI_ASSOC);
 
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (!isset($_POST['csrf']) || !is_string($_POST['csrf']) || !csrfValido()) {
@@ -46,109 +58,152 @@ try {
 
         $acao = is_string($_POST['acao'] ?? null) ? $_POST['acao'] : '';
         if ($acao === 'guardar_produto') {
-            $id = filter_var($_POST['id'] ?? '', FILTER_VALIDATE_INT);
-            $nome = trim(is_scalar($_POST['nome'] ?? null) ? (string)$_POST['nome'] : '');
+            $idRaw = $_POST['id'] ?? '';
+            $id = is_scalar($idRaw) && (string)$idRaw === '' ? 0 : empresaPainelInteiro($idRaw);
+            $produtoMestreId = empresaPainelInteiro($_POST['produto_mestre_id'] ?? '');
+            $estado = is_string($_POST['estado_peca'] ?? null) ? $_POST['estado_peca'] : '';
             $referencia = trim(is_scalar($_POST['referencia'] ?? null) ? (string)$_POST['referencia'] : '');
-            $preco = empresaPainelDecimal($_POST['preco'] ?? null);
+            $preco = empresaPainelDecimal($_POST['preco_sem_iva'] ?? null);
             $custo = empresaPainelDecimal($_POST['custo'] ?? null);
-            $stock = filter_var($_POST['stock'] ?? '', FILTER_VALIDATE_INT);
+            $stock = empresaPainelInteiro($_POST['stock'] ?? '');
             $tipoDesconto = is_string($_POST['desconto_tipo'] ?? null) ? $_POST['desconto_tipo'] : '';
             $valorDesconto = $tipoDesconto === '' ? 0.0 : empresaPainelDecimal($_POST['desconto_valor'] ?? null);
+            $taxaIva = empresaPainelDecimal($_POST['taxa_iva'] ?? null);
+            $regimeIva = is_string($_POST['regime_iva'] ?? null) ? $_POST['regime_iva'] : '';
+            $prazoMin = empresaPainelInteiro($_POST['prazo_entrega_min_dias'] ?? '');
+            $prazoMax = empresaPainelInteiro($_POST['prazo_entrega_max_dias'] ?? '');
+            $garantia = empresaPainelInteiro($_POST['garantia_meses'] ?? '');
+            $ativa = isset($_POST['ativa']) ? 1 : 0;
 
-            if ($nome === '' || mb_strlen($nome) > 200 || mb_strlen($referencia) > 50) {
-                throw new InvalidArgumentException('Indica um nome de produto válido e uma referência até 50 caracteres.');
+            if ($id === false || $produtoMestreId === false || (!$id && !$produtoMestreId) || mb_strlen($referencia) > 100) {
+                throw new InvalidArgumentException('Escolhe um produto do catálogo e indica uma referência até 100 caracteres.');
             }
-            if ($preco === null || $preco <= 0 || $custo === null || $stock === false || $stock < 0) {
-                throw new InvalidArgumentException('Confirma o preço, custo e stock. O preço tem de ser superior a zero.');
+            if (!in_array($estado, ['NOVO', 'USADO', 'RECONDICIONADO'], true)) {
+                throw new InvalidArgumentException('Seleciona o estado da peça.');
             }
-            if (!in_array($tipoDesconto, ['', 'percent', 'fixed'], true)
+            if (!in_array($regimeIva, ['NORMAL', 'MARGEM'], true)) {
+                throw new InvalidArgumentException('Seleciona um regime de IVA válido.');
+            }
+            if ($preco === null || $preco <= 0 || $custo === null || $stock === false || $stock < 0
+                || $taxaIva === null || $taxaIva < 0 || $taxaIva > 100
+                || $prazoMin === false || $prazoMin < 0 || $prazoMax === false || $prazoMax < $prazoMin
+                || $garantia === false || $garantia < 0) {
+                throw new InvalidArgumentException('Confirma os preços, IVA, stock, prazos e garantia.');
+            }
+            if (!in_array($tipoDesconto, ['', 'PCT', 'VAL'], true)
                 || ($tipoDesconto !== '' && $valorDesconto === null)
                 || ($valorDesconto !== null && $valorDesconto < 0)
-                || ($tipoDesconto === 'percent' && $valorDesconto > 100)
-                || ($tipoDesconto === 'fixed' && $valorDesconto >= $preco)) {
+                || ($tipoDesconto === 'PCT' && $valorDesconto > 100)
+                || ($tipoDesconto === 'VAL' && $valorDesconto >= $preco)) {
                 throw new InvalidArgumentException('O desconto deve ser uma percentagem até 100% ou um valor inferior ao preço.');
             }
 
             if ($id) {
-                $stmt = $conn->prepare('SELECT Id FROM produtos WHERE Id = ? AND empresa_id = ? LIMIT 1');
+                $stmt = $conn->prepare('SELECT id FROM ofertas WHERE id = ? AND empresa_id = ? LIMIT 1');
                 $stmt->bind_param('ii', $id, $empresaId);
                 $stmt->execute();
                 $existe = (bool)$stmt->get_result()->fetch_assoc();
                 $stmt->close();
                 if (!$existe) {
-                    throw new InvalidArgumentException('O produto não existe ou não pertence à tua empresa.');
+                    throw new InvalidArgumentException('A oferta não existe ou não pertence à tua empresa.');
                 }
                 $stmt = $conn->prepare(
-                    'UPDATE produtos
-                     SET Nome = ?, Preco = ?, Referencia = ?, Stock = ?, custo = ?, desconto_tipo = ?, desconto_valor = ?
-                     WHERE Id = ? AND empresa_id = ?'
+                    'UPDATE ofertas
+                     SET estado_peca = ?, ref_interna_empresa = ?, custo_sem_iva = ?, preco_sem_iva = ?,
+                         taxa_iva = ?, regime_iva = ?, desconto_tipo = NULLIF(?, \'\'),
+                         desconto_valor = ?, quantidade_stock = ?, prazo_entrega_min_dias = ?,
+                         prazo_entrega_max_dias = ?, garantia_meses = ?, ativa = ?
+                     WHERE id = ? AND empresa_id = ?'
                 );
-                $stmt->bind_param('sdsidsdii', $nome, $preco, $referencia, $stock, $custo, $tipoDesconto, $valorDesconto, $id, $empresaId);
+                $stmt->bind_param(
+                    'ssdddssdiiiiiii',
+                    $estado, $referencia, $custo, $preco, $taxaIva, $regimeIva, $tipoDesconto,
+                    $valorDesconto, $stock, $prazoMin, $prazoMax, $garantia, $ativa, $id, $empresaId
+                );
                 $stmt->execute();
                 $stmt->close();
             } else {
+                $stmt = $conn->prepare('SELECT id FROM produtos_mestre WHERE id = ? LIMIT 1');
+                $stmt->bind_param('i', $produtoMestreId);
+                $stmt->execute();
+                $produtoExiste = (bool)$stmt->get_result()->fetch_assoc();
+                $stmt->close();
+                if (!$produtoExiste) {
+                    throw new InvalidArgumentException('O produto selecionado já não existe no catálogo.');
+                }
                 $stmt = $conn->prepare(
-                    'INSERT INTO produtos (Nome, Preco, Referencia, Stock, empresa_id, custo, desconto_tipo, desconto_valor)
-                     VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+                    'INSERT INTO ofertas
+                        (produto_mestre_id, empresa_id, estado_peca, ref_interna_empresa, custo_sem_iva,
+                         preco_sem_iva, taxa_iva, regime_iva, desconto_tipo, desconto_valor,
+                         quantidade_stock, prazo_entrega_min_dias, prazo_entrega_max_dias, garantia_meses, ativa)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, \'\'), ?, ?, ?, ?, ?, ?)'
                 );
-                $stmt->bind_param('sdsiidsd', $nome, $preco, $referencia, $stock, $empresaId, $custo, $tipoDesconto, $valorDesconto);
+                $stmt->bind_param(
+                    'iissdddssdiiiii',
+                    $produtoMestreId, $empresaId, $estado, $referencia, $custo, $preco, $taxaIva,
+                    $regimeIva, $tipoDesconto, $valorDesconto, $stock, $prazoMin, $prazoMax, $garantia, $ativa
+                );
                 $stmt->execute();
                 $stmt->close();
             }
 
-            empresaPainelFlash('ok', $id ? 'Produto atualizado.' : 'Produto adicionado e publicado.');
+            empresaPainelFlash('ok', $id ? 'Oferta atualizada.' : 'Oferta publicada.');
             empresaPainelRedirecionar('#produtos');
         } elseif ($acao === 'apagar_produto') {
-            $id = filter_var($_POST['id'] ?? '', FILTER_VALIDATE_INT);
+            $id = empresaPainelInteiro($_POST['id'] ?? '');
             if (!$id) {
-                throw new InvalidArgumentException('Produto inválido.');
+                throw new InvalidArgumentException('Oferta inválida.');
             }
-            $stmt = $conn->prepare('DELETE FROM produtos WHERE Id = ? AND empresa_id = ?');
+            $stmt = $conn->prepare('UPDATE ofertas SET ativa = 0 WHERE id = ? AND empresa_id = ?');
             $stmt->bind_param('ii', $id, $empresaId);
             $stmt->execute();
             $apagado = $stmt->affected_rows === 1;
             $stmt->close();
             if (!$apagado) {
-                throw new InvalidArgumentException('O produto não existe ou não pertence à tua empresa.');
+                throw new InvalidArgumentException('A oferta não existe ou não pertence à tua empresa.');
             }
-            empresaPainelFlash('ok', 'Produto removido do catálogo.');
+            empresaPainelFlash('ok', 'Oferta desativada.');
             empresaPainelRedirecionar('#produtos');
         } elseif ($acao === 'registar_venda') {
-            $idProduto = filter_var($_POST['produto_id'] ?? '', FILTER_VALIDATE_INT);
-            $quantidade = filter_var($_POST['quantidade'] ?? '', FILTER_VALIDATE_INT);
+            $idOferta = empresaPainelInteiro($_POST['oferta_id'] ?? '');
+            $quantidade = empresaPainelInteiro($_POST['quantidade'] ?? '');
             $precoVenda = empresaPainelDecimal($_POST['preco_venda'] ?? null);
-            if (!$idProduto || !$quantidade || $quantidade < 1 || $precoVenda === null) {
-                throw new InvalidArgumentException('Indica um produto, quantidade e preço de venda válidos.');
+            if (!$idOferta || !$quantidade || $quantidade < 1 || $precoVenda === null) {
+                throw new InvalidArgumentException('Indica uma oferta, quantidade e preço de venda válidos.');
             }
 
             $conn->begin_transaction();
             try {
                 $stmt = $conn->prepare(
-                    'SELECT Nome, Stock, custo FROM produtos WHERE Id = ? AND empresa_id = ? FOR UPDATE'
+                    'SELECT pm.titulo, o.quantidade_stock, o.custo_sem_iva
+                     FROM ofertas o
+                     INNER JOIN produtos_mestre pm ON pm.id = o.produto_mestre_id
+                     WHERE o.id = ? AND o.empresa_id = ? AND o.ativa = 1
+                     FOR UPDATE'
                 );
-                $stmt->bind_param('ii', $idProduto, $empresaId);
+                $stmt->bind_param('ii', $idOferta, $empresaId);
                 $stmt->execute();
                 $produto = $stmt->get_result()->fetch_assoc();
                 $stmt->close();
                 if (!$produto) {
-                    throw new InvalidArgumentException('O produto selecionado não pertence à tua empresa.');
+                    throw new InvalidArgumentException('A oferta selecionada não pertence à tua empresa ou está inativa.');
                 }
-                if ((int)$produto['Stock'] < $quantidade) {
+                if ((int)$produto['quantidade_stock'] < $quantidade) {
                     throw new InvalidArgumentException('Não existe stock suficiente para registar esta venda.');
                 }
 
-                $stmt = $conn->prepare('UPDATE produtos SET Stock = Stock - ? WHERE Id = ? AND empresa_id = ?');
-                $stmt->bind_param('iii', $quantidade, $idProduto, $empresaId);
+                $stmt = $conn->prepare('UPDATE ofertas SET quantidade_stock = quantidade_stock - ? WHERE id = ? AND empresa_id = ?');
+                $stmt->bind_param('iii', $quantidade, $idOferta, $empresaId);
                 $stmt->execute();
                 $stmt->close();
 
-                $nomeProduto = (string)$produto['Nome'];
-                $custoUnitario = (float)$produto['custo'];
+                $nomeProduto = (string)$produto['titulo'];
+                $custoUnitario = (float)$produto['custo_sem_iva'];
                 $stmt = $conn->prepare(
-                    'INSERT INTO vendas_empresa (empresa_id, produto_id, produto_nome, quantidade, preco_unitario, custo_unitario)
+                    'INSERT INTO vendas_empresa (empresa_id, oferta_id, produto_nome, quantidade, preco_unitario, custo_unitario)
                      VALUES (?, ?, ?, ?, ?, ?)'
                 );
-                $stmt->bind_param('iisidd', $empresaId, $idProduto, $nomeProduto, $quantidade, $precoVenda, $custoUnitario);
+                $stmt->bind_param('iisidd', $empresaId, $idOferta, $nomeProduto, $quantidade, $precoVenda, $custoUnitario);
                 $stmt->execute();
                 $stmt->close();
                 $conn->commit();
@@ -165,9 +220,18 @@ try {
     }
 
     $stmt = $conn->prepare(
-        'SELECT Id AS id, Nome AS nome, Preco AS preco, Referencia AS referencia, Stock AS stock,
-                custo, desconto_tipo, desconto_valor
-         FROM produtos WHERE empresa_id = ? ORDER BY Id DESC'
+        'SELECT o.id, pm.id AS produto_mestre_id, pm.titulo AS nome,
+                pm.ref_fabricante AS referencia, o.ref_interna_empresa,
+                o.preco_sem_iva, o.taxa_iva, o.regime_iva, o.estado_peca,
+                o.quantidade_stock AS stock, o.custo_sem_iva AS custo,
+                o.desconto_tipo, o.desconto_valor, o.ativa,
+                o.prazo_entrega_min_dias, o.prazo_entrega_max_dias, o.garantia_meses,
+                c.nome AS categoria
+         FROM ofertas o
+         INNER JOIN produtos_mestre pm ON pm.id = o.produto_mestre_id
+         INNER JOIN categorias c ON c.id = pm.categoria_id
+         WHERE o.empresa_id = ?
+         ORDER BY o.id DESC'
     );
     $stmt->bind_param('i', $empresaId);
     $stmt->execute();
@@ -303,72 +367,111 @@ if (isset($produtos) && isset($_GET['editar']) && filter_var($_GET['editar'], FI
 
     <?php if (isset($produtos)): ?>
     <section class="empresa-grid" aria-label="Resumo da empresa">
-        <div class="empresa-card"><span>Receita registada</span><strong><?= number_format($receita, 2, ',', ' ') ?> €</strong><small>Vendas que registaste</small></div>
+        <div class="empresa-card"><span>Receita registada sem IVA</span><strong><?= number_format($receita, 2, ',', ' ') ?> €</strong><small>Vendas que registaste</small></div>
         <div class="empresa-card"><span>Lucro bruto registado</span><strong><?= number_format($lucroBruto, 2, ',', ' ') ?> €</strong><small>Receita menos custo das peças</small></div>
         <div class="empresa-card"><span>Margem potencial em stock</span><strong><?= number_format($margemStock, 2, ',', ' ') ?> €</strong><small>Ao preço atual, antes de despesas e impostos</small></div>
-        <div class="empresa-card"><span>Produtos / unidades</span><strong><?= count($produtos) ?> / <?= $stockTotal ?></strong><small><?= (int)($resumo['vendas'] ?? 0) ?> vendas registadas</small></div>
+        <div class="empresa-card"><span>Ofertas / unidades</span><strong><?= count($produtos) ?> / <?= $stockTotal ?></strong><small><?= (int)($resumo['vendas'] ?? 0) ?> vendas registadas</small></div>
     </section>
 
     <div class="empresa-columns">
         <section class="empresa-box" id="produtos">
-            <h2><?= $produtoEditar ? 'Editar produto' : 'Adicionar produto' ?></h2>
+            <h2><?= $produtoEditar ? 'Editar oferta' : 'Publicar oferta' ?></h2>
             <form class="empresa-form" method="post" action="dashboard.php#produtos">
                 <?= csrfCampo() ?>
                 <input type="hidden" name="acao" value="guardar_produto">
                 <input type="hidden" name="id" value="<?= h((string)($produtoEditar['id'] ?? '')) ?>">
-                <label class="wide">Nome do produto
-                    <input name="nome" maxlength="200" required value="<?= h($produtoEditar['nome'] ?? '') ?>">
+                    <label class="wide">Produto do catálogo
+                        <select name="produto_mestre_id" required <?= $produtoEditar ? 'disabled' : '' ?>>
+                            <option value="">Seleciona uma peça</option>
+                            <?php foreach ($produtosMestre as $produtoMestre): ?>
+                                <option value="<?= (int)$produtoMestre['id'] ?>" <?= (int)($produtoEditar['produto_mestre_id'] ?? 0) === (int)$produtoMestre['id'] ? 'selected' : '' ?>>
+                                    <?= h($produtoMestre['titulo'] . ' · ' . $produtoMestre['marca_peca'] . ' ' . $produtoMestre['ref_fabricante'] . ' · ' . $produtoMestre['categoria']) ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                        <?php if ($produtoEditar): ?><input type="hidden" name="produto_mestre_id" value="<?= (int)$produtoEditar['produto_mestre_id'] ?>"><?php endif; ?>
+                        <?php if (!$produtosMestre): ?><small class="empresa-small">O catálogo ainda não tem peças. Pede a um administrador para adicionar produtos mestre.</small><?php endif; ?>
                 </label>
-                <label>Referência
-                    <input name="referencia" maxlength="50" value="<?= h($produtoEditar['referencia'] ?? '') ?>">
+                    <label>Estado da peça
+                        <select name="estado_peca" required>
+                            <?php foreach (['NOVO' => 'Novo', 'USADO' => 'Usado', 'RECONDICIONADO' => 'Recondicionado'] as $valor => $rotulo): ?>
+                                <option value="<?= h($valor) ?>" <?= ($produtoEditar['estado_peca'] ?? 'NOVO') === $valor ? 'selected' : '' ?>><?= h($rotulo) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </label>
+                    <label>Referência interna
+                        <input name="referencia" maxlength="100" value="<?= h($produtoEditar['ref_interna_empresa'] ?? '') ?>">
                 </label>
                 <label>Stock disponível
                     <input type="number" name="stock" min="0" step="1" required value="<?= h((string)($produtoEditar['stock'] ?? '0')) ?>">
                 </label>
-                <label>Preço de venda (€)
-                    <input type="number" name="preco" min="0.01" step="0.01" required value="<?= h((string)($produtoEditar['preco'] ?? '')) ?>">
+                    <label>Preço sem IVA (€)
+                        <input type="number" name="preco_sem_iva" min="0.01" step="0.01" required value="<?= h((string)($produtoEditar['preco_sem_iva'] ?? '')) ?>">
                 </label>
                 <label>Custo de compra (€)
                     <input type="number" name="custo" min="0" step="0.01" required value="<?= h((string)($produtoEditar['custo'] ?? '0.00')) ?>">
                 </label>
+                    <label>Taxa de IVA (%)
+                        <input type="number" name="taxa_iva" min="0" max="100" step="0.01" required value="<?= h((string)($produtoEditar['taxa_iva'] ?? '23.00')) ?>">
+                    </label>
+                    <label>Regime de IVA
+                        <select name="regime_iva" required>
+                            <option value="NORMAL" <?= ($produtoEditar['regime_iva'] ?? 'NORMAL') === 'NORMAL' ? 'selected' : '' ?>>Normal</option>
+                            <option value="MARGEM" <?= ($produtoEditar['regime_iva'] ?? '') === 'MARGEM' ? 'selected' : '' ?>>Margem</option>
+                        </select>
+                    </label>
                 <label>Tipo de desconto
                     <select name="desconto_tipo">
                         <option value="" <?= empty($produtoEditar['desconto_tipo']) ? 'selected' : '' ?>>Sem desconto</option>
-                        <option value="percent" <?= ($produtoEditar['desconto_tipo'] ?? '') === 'percent' ? 'selected' : '' ?>>Percentagem</option>
-                        <option value="fixed" <?= ($produtoEditar['desconto_tipo'] ?? '') === 'fixed' ? 'selected' : '' ?>>Valor fixo (€)</option>
+                            <option value="PCT" <?= ($produtoEditar['desconto_tipo'] ?? '') === 'PCT' ? 'selected' : '' ?>>Percentagem</option>
+                            <option value="VAL" <?= ($produtoEditar['desconto_tipo'] ?? '') === 'VAL' ? 'selected' : '' ?>>Valor fixo (€)</option>
                     </select>
                 </label>
                 <label>Valor do desconto
                     <input type="number" name="desconto_valor" min="0" step="0.01" value="<?= h((string)($produtoEditar['desconto_valor'] ?? '0.00')) ?>">
                 </label>
+                    <label>Entrega mínima (dias)
+                        <input type="number" name="prazo_entrega_min_dias" min="0" step="1" required value="<?= h((string)($produtoEditar['prazo_entrega_min_dias'] ?? '1')) ?>">
+                    </label>
+                    <label>Entrega máxima (dias)
+                        <input type="number" name="prazo_entrega_max_dias" min="0" step="1" required value="<?= h((string)($produtoEditar['prazo_entrega_max_dias'] ?? '2')) ?>">
+                    </label>
+                    <label>Garantia (meses)
+                        <input type="number" name="garantia_meses" min="0" step="1" required value="<?= h((string)($produtoEditar['garantia_meses'] ?? '12')) ?>">
+                    </label>
+                    <label><span>Publicação</span>
+                        <span><input type="checkbox" name="ativa" value="1" <?= !isset($produtoEditar['ativa']) || (int)$produtoEditar['ativa'] === 1 ? 'checked' : '' ?>> Oferta ativa</span>
+                    </label>
                 <div class="empresa-actions wide">
-                    <button class="btn btn-primary" type="submit"><?= $produtoEditar ? 'Guardar alterações' : 'Publicar produto' ?></button>
+                    <button class="btn btn-primary" type="submit" <?= !$produtoEditar && !$produtosMestre ? 'disabled' : '' ?>><?= $produtoEditar ? 'Guardar alterações' : 'Publicar oferta' ?></button>
                     <?php if ($produtoEditar): ?><a href="dashboard.php#produtos">Cancelar edição</a><?php endif; ?>
                 </div>
             </form>
 
-            <h2 style="margin-top:32px">Os teus produtos</h2>
+            <h2 style="margin-top:32px">As tuas ofertas</h2>
             <?php if (!$produtos): ?>
-                <p class="empresa-empty">Ainda não adicionaste produtos.</p>
+                <p class="empresa-empty">Ainda não publicaste ofertas.</p>
             <?php else: ?>
                 <div class="empresa-table-wrap">
                     <table class="empresa-table">
-                        <thead><tr><th>Produto</th><th>Preço</th><th>Stock</th><th>Ações</th></tr></thead>
+                        <thead><tr><th>Peça / condição</th><th>Preço com IVA</th><th>Stock</th><th>Estado</th><th>Ações</th></tr></thead>
                         <tbody>
-                        <?php foreach ($produtos as $produto): $precoAtual = empresaPrecoComDesconto($produto); ?>
+                        <?php foreach ($produtos as $produto): ?>
                             <tr>
-                                <td><strong><?= h($produto['nome']) ?></strong><br><span class="empresa-small"><?= h($produto['referencia'] ?: 'Sem referência') ?></span></td>
+                                <td><strong><?= h($produto['nome']) ?></strong><br><span class="empresa-small"><?= h($produto['referencia']) ?> · <?= h($produto['categoria']) ?> · <?= h($produto['estado_peca']) ?></span></td>
                                 <td class="empresa-price">
-                                    <?php if ($precoAtual < (float)$produto['preco']): ?><del><?= number_format((float)$produto['preco'], 2, ',', ' ') ?> €</del><?php endif; ?>
-                                    <?= number_format($precoAtual, 2, ',', ' ') ?> €
+                                    <?= number_format(empresaPrecoComIva($produto), 2, ',', ' ') ?> €
                                 </td>
                                 <td><?= (int)$produto['stock'] ?></td>
+                                <td><?= (int)$produto['ativa'] === 1 ? 'Ativa' : 'Inativa' ?></td>
                                 <td><div class="empresa-actions">
                                     <a href="dashboard.php?editar=<?= (int)$produto['id'] ?>#produtos">Editar</a>
-                                    <form method="post" action="dashboard.php#produtos" onsubmit="return confirm('Remover este produto do catálogo?')">
-                                        <?= csrfCampo() ?><input type="hidden" name="acao" value="apagar_produto"><input type="hidden" name="id" value="<?= (int)$produto['id'] ?>">
-                                        <button class="btn btn-ghost" type="submit">Remover</button>
-                                    </form>
+                                    <?php if ((int)$produto['ativa'] === 1): ?>
+                                        <form method="post" action="dashboard.php#produtos" onsubmit="return confirm('Desativar esta oferta?')">
+                                            <?= csrfCampo() ?><input type="hidden" name="acao" value="apagar_produto"><input type="hidden" name="id" value="<?= (int)$produto['id'] ?>">
+                                            <button class="btn btn-ghost" type="submit">Desativar</button>
+                                        </form>
+                                    <?php endif; ?>
                                 </div></td>
                             </tr>
                         <?php endforeach; ?>
@@ -381,15 +484,16 @@ if (isset($produtos) && isset($_GET['editar']) && filter_var($_GET['editar'], FI
         <div>
             <section class="empresa-box" id="vendas">
                 <h2>Registar venda</h2>
-                <?php if (!$produtos): ?>
-                    <p class="empresa-empty">Adiciona um produto antes de registar uma venda.</p>
+                <?php $ofertasVenda = array_values(array_filter($produtos, fn($oferta) => (int)$oferta['ativa'] === 1 && (int)$oferta['stock'] > 0)); ?>
+                <?php if (!$ofertasVenda): ?>
+                    <p class="empresa-empty">Precisas de uma oferta ativa com stock para registar uma venda.</p>
                 <?php else: ?>
                     <form class="empresa-form" method="post" action="dashboard.php#vendas">
                         <?= csrfCampo() ?><input type="hidden" name="acao" value="registar_venda">
-                        <label class="wide">Produto
-                            <select name="produto_id" id="vendaProduto" required>
-                                <?php foreach ($produtos as $produto): ?>
-                                    <option value="<?= (int)$produto['id'] ?>" data-preco="<?= number_format(empresaPrecoComDesconto($produto), 2, '.', '') ?>" <?= (int)$produto['stock'] < 1 ? 'disabled' : '' ?>>
+                        <label class="wide">Oferta
+                            <select name="oferta_id" id="vendaProduto" required>
+                                <?php foreach ($ofertasVenda as $produto): ?>
+                                    <option value="<?= (int)$produto['id'] ?>" data-preco="<?= number_format(empresaPrecoComDesconto($produto), 2, '.', '') ?>">
                                         <?= h($produto['nome']) ?> · <?= (int)$produto['stock'] ?> em stock
                                     </option>
                                 <?php endforeach; ?>
@@ -398,10 +502,10 @@ if (isset($produtos) && isset($_GET['editar']) && filter_var($_GET['editar'], FI
                         <label>Quantidade
                             <input type="number" name="quantidade" min="1" step="1" value="1" required>
                         </label>
-                        <label>Preço vendido por unidade (€)
+                        <label>Preço vendido por unidade sem IVA (€)
                             <input type="number" name="preco_venda" id="precoVenda" min="0" step="0.01" required>
                         </label>
-                        <p class="empresa-small wide">O preço sugerido inclui o desconto do produto. Podes alterá-lo para refletir o valor efetivamente vendido.</p>
+                        <p class="empresa-small wide">Preço sugerido após desconto, sem IVA. Podes alterá-lo para registar o valor efetivamente vendido.</p>
                         <div class="empresa-actions wide"><button class="btn btn-primary" type="submit">Guardar venda</button></div>
                     </form>
                 <?php endif; ?>
@@ -427,7 +531,7 @@ if (isset($produtos) && isset($_GET['editar']) && filter_var($_GET['editar'], FI
                             </tbody>
                         </table>
                     </div>
-                    <p class="empresa-small">Lucro bruto = preço de venda menos custo da peça, sem despesas ou impostos.</p>
+                    <p class="empresa-small">Lucro bruto = preço de venda e custo da peça sem IVA, antes de despesas.</p>
                 <?php endif; ?>
             </section>
         </div>

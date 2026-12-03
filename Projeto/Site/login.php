@@ -137,22 +137,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     </style>
 </head>
 <body>
-    <header class="top">
-      <div class="top-inner">
-        <a href="index.php" class="brand">
-          <span class="mark"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg></span>
-          <span>L<b>AM</b></span>
-        </a>
-        <nav>
-          <a href="index.php">Início</a>
-          <a href="products.php">Produtos</a>
-          <a href="parceiros.php">Parcerias</a>
-          <a href="about.php">Sobre o projeto</a>
-          <button class="theme" id="tema" type="button" aria-label="Alternar tema claro/escuro">🌙</button>
-          <a href="login.php" class="cta">Entrar</a>
-        </nav>
-      </div>
-    </header>
+    <?php require __DIR__ . '/cabecalho.php'; ?>
 
     <main class="login-page">
       <div class="login-side">
@@ -203,6 +188,5 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     </main>
 
     <script src="src/animations.js"></script>
-    <script src="src/cores.js"></script>
 </body>
 </html>

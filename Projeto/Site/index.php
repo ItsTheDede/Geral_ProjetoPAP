@@ -2,6 +2,7 @@
 require_once __DIR__ . '/includes/config.php';
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/includes/textos.php';
+require_once __DIR__ . '/includes/catalogo.php';
 
 $fotoHero = 'assets/images/social/images.svg';
 
@@ -10,11 +11,25 @@ if (empty($logoMarca)) {
     $logoMarca = 'assets/images/logo.svg';
 }
 
-// Dados geridos pelo painel (painel.php)
+// Definições e parceiros geridos pelo painel (painel.php)
 $site = is_file(__DIR__ . '/data/site.json') ? (json_decode(file_get_contents(__DIR__ . '/data/site.json'), true) ?: []) : [];
 if (!empty($site['settings']['fotoHero']))  $fotoHero  = $site['settings']['fotoHero'];
 if (!empty($site['settings']['logoMarca'])) $logoMarca = $site['settings']['logoMarca'];
-$lamData = ['pecas' => $site['pecas'] ?? [], 'parceiros' => $site['parceiros'] ?? []];
+$erroCatalogo = '';
+try {
+    $ofertasCatalogo = catalogoOfertasDisponiveis($conn);
+    $categoriasCatalogo = catalogoCategorias($conn);
+} catch (mysqli_sql_exception $e) {
+    error_log('Catálogo da página inicial: ' . $e->getMessage());
+    $ofertasCatalogo = [];
+    $categoriasCatalogo = [];
+    $erroCatalogo = APP_DEBUG ? $e->getMessage() : 'O catálogo não está disponível neste momento.';
+}
+$lamData = [
+    'ofertas' => $ofertasCatalogo,
+    'categorias' => $categoriasCatalogo,
+    'parceiros' => $site['parceiros'] ?? [],
+];
 
 // Vai buscar o nome do utilizador logado
 $nomeUtilizador = '';
@@ -36,50 +51,7 @@ if (utilizadorAutenticado()) {
     <link rel="stylesheet" href="src/backgroud.css">
 </head>
 <body>
-    <header class="top">
-        <div class="top-inner">
-            <a href="index.php" class="brand">
-                <span class="mark">
-                    <img src="<?= h($logoMarca) ?>" alt="Gamipeças" onerror="this.style.display='none';this.nextElementSibling.style.display='block'">
-                    <svg style="display:none" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>
-                </span>
-                <span>L<b>AM</b></span>
-            </a>
-            <span class="plate hide-s"><span><?= tx('marca_placa') ?></span></span>
-            <button class="burger" aria-label="Menu">☰</button>
-            <nav>
-                <a href="index.php" class="active">Início</a>
-                <a href="products.php">Produtos</a>
-                <a href="parceiros.php">Parcerias</a>
-                <a href="about.php">Sobre o projeto</a>
-                <button class="theme" id="tema" type="button" aria-label="Alternar tema claro/escuro">🌙</button>
-
-                <?php if (utilizadorAutenticado()): ?>
-                    <div class="user-menu">
-                        <button class="user-btn" id="userBtn" type="button" aria-haspopup="true" aria-expanded="false">
-                            <span class="avatar">👤</span>
-                            <span class="nome"><?= h($nomeUtilizador) ?></span>
-                            <span class="seta">▼</span>
-                        </button>
-                        <div class="dropdown" id="userDropdown" hidden>
-                            <a href="configura.php"><span>⚙️</span> Definições</a>
-                            <?php if (utilizadorAutenticado('empresa')): ?>
-                            <a href="dashboard.php"><span>🏢</span> Painel da empresa</a>
-                            <?php endif; ?>
-                            <?php if (eAdmin()): ?>
-                            <a href="painel.php"><span>🛠️</span> Painel de administração</a>
-                            <?php endif; ?>
-                            <a href="logout.php" class="sair"><span>🚪</span> Terminar sessão</a>
-                        </div>
-                    </div><!-- fecha .user-menu -->
-                <?php else: ?>
-                    <!-- Botões para quem não está logado -->
-                    <a href="login.php" class="cta">Entrar</a>
-                    <a href="registro.php" class="cta btn-ghost" style="margin-left: 6px;">Criar conta</a>
-                <?php endif; ?>
-            </nav>
-        </div>
-    </header>
+    <?php $paginaAtiva = 'inicio'; $marcaPlaca = tx('marca_placa'); require __DIR__ . '/cabecalho.php'; ?>
 
     <div class="hero" style="background-image:linear-gradient(color-mix(in srgb,var(--brand) 72%,transparent),color-mix(in srgb,var(--brand) 72%,transparent)),url('<?= h($fotoHero) ?>') !important;background-size:cover !important;background-position:center !important">
         <svg class="deco d1" viewBox="0 0 200 200" aria-hidden="true"><defs><circle id="fh" cx="100" cy="30" r="7"/></defs><circle cx="100" cy="100" r="96" fill="#000"/><circle cx="100" cy="100" r="82" fill="#ffd500"/><circle cx="100" cy="100" r="64" fill="#000"/><g fill="#ffd500"><use href="#fh"/><use href="#fh" transform="rotate(45 100 100)"/><use href="#fh" transform="rotate(90 100 100)"/><use href="#fh" transform="rotate(135 100 100)"/><use href="#fh" transform="rotate(180 100 100)"/><use href="#fh" transform="rotate(225 100 100)"/><use href="#fh" transform="rotate(270 100 100)"/><use href="#fh" transform="rotate(315 100 100)"/></g><circle cx="100" cy="100" r="30" fill="#ffd500"/><circle cx="100" cy="100" r="22" fill="#000"/><g fill="#ffd500"><circle cx="100" cy="86" r="4"/><circle cx="114" cy="100" r="4"/><circle cx="100" cy="114" r="4"/><circle cx="86" cy="100" r="4"/></g></svg>
@@ -90,7 +62,7 @@ if (utilizadorAutenticado()) {
             <h1><?= tx('hero_a') ?> <em><?= tx('hero_em') ?></em>.</h1>
             <p class="lede"><?= tx('hero_lede') ?></p>
             <form class="procura" id="formProcura" onsubmit="return false">
-                <input type="text" id="q" name="q" aria-label="Pesquisar" placeholder="<?= tx('hero_placeholder') ?>">
+                <input type="text" id="hero-q" aria-label="Pesquisar" placeholder="<?= tx('hero_placeholder') ?>">
                 <button class="btn btn-primary" type="submit"><?= tx('hero_botao') ?></button>
             </form>
             <div class="quick" id="quick"></div>
@@ -118,6 +90,7 @@ if (utilizadorAutenticado()) {
                 </select>
             </div>
             <div class="pecas" id="pecasGrid"></div>
+            <?php if ($erroCatalogo): ?><p class="erro" style="display:block" role="alert"><?= h($erroCatalogo) ?></p><?php endif; ?>
         </section>
 
         <section id="como">
@@ -144,15 +117,6 @@ if (utilizadorAutenticado()) {
             <div id="mapa"></div>
         </section>
 
-        <section id="parceiros">
-            <div class="sec-head rv">
-                <span class="eyebrow"><?= tx('parc_eyebrow') ?></span>
-                <h2><?= tx('parc_titulo') ?></h2>
-                <p><?= tx('parc_sub') ?></p>
-            </div>
-            <div class="parceiros" id="parceirosList"></div>
-        </section>
-
         <section id="projeto">
             <div class="sobre rv">
                 <div>
@@ -167,6 +131,15 @@ if (utilizadorAutenticado()) {
                     <div><span class="pe">♻️</span><h3><?= tx('pt4_t') ?></h3><p><?= tx('pt4_p') ?></p></div>
                 </div>
             </div>
+        </section>
+
+        <section id="parceiros">
+            <div class="sec-head rv">
+                <span class="eyebrow"><?= tx('parc_eyebrow') ?></span>
+                <h2><?= tx('parc_titulo') ?></h2>
+                <p><?= tx('parc_sub') ?></p>
+            </div>
+            <div class="parceiros" id="parceirosList"></div>
         </section>
     </main>
 
@@ -199,6 +172,5 @@ if (utilizadorAutenticado()) {
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
     <script src="src/animations.js"></script>
-    <script src="src/cores.js"></script>
 </body>
 </html>

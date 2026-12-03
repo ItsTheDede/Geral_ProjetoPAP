@@ -1,7 +1,7 @@
 <?php
 /* =========================================================
    painel.php · Painel de administração do LAM (v2)
-   Visão geral · Imagens · Textos · Peças · Parceiros
+   Visão geral · Imagens · Textos · Parceiros
    Base de dados (ver/editar/inserir/apagar/exportar) · Consola SQL
    Editor de ficheiros · Definições
    Dados do painel: data/site.json · admins: data/admins.json · BD: data/db.json
@@ -17,8 +17,6 @@ const RAIZ    = __DIR__;
 const DATA    = RAIZ . '/data';
 const IMGDIR  = RAIZ . '/assets/images';
 const PASTAS  = ['parcerias' => 'Logótipos', 'social' => 'Fotos / hero', 'produtos' => 'Fotos de peças', 'geral' => 'Geral'];
-const CATS    = ['Motor','Travagem','Suspensão','Elétrica','Arrefecimento','Iluminação','Pneus','Carroçaria'];
-const ESTADOS = ['Novo','Usado','Recondicionado'];
 const MIMES   = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp', 'image/gif' => 'gif'];
 const POR_PAG = 25;
 
@@ -33,7 +31,7 @@ function aviso(string $m, string $t = 'ok'): void { $_SESSION['flash'] = [$t, $m
 function ir(string $url) { header("Location: $url"); exit; }
 function csrf(): string { if (empty($_SESSION['csrf'])) $_SESSION['csrf'] = bin2hex(random_bytes(16)); return $_SESSION['csrf']; }
 function tok(): string { return '<input type="hidden" name="csrf" value="' . h(csrf()) . '">'; }
-function site(): array { $d = ler('site.json', []); if (!is_array($d)) $d = []; return $d + ['settings' => [], 'pecas' => [], 'parceiros' => [], 'textos' => []]; }
+function site(): array { $d = ler('site.json', []); if (!is_array($d)) $d = []; return $d + ['settings' => [], 'parceiros' => [], 'textos' => []]; }
 
 if (!is_dir(DATA)) mkdir(DATA, 0755, true);
 if (!is_file(DATA . '/.htaccess')) file_put_contents(DATA . '/.htaccess', "Require all denied\nDeny from all\n");
@@ -167,19 +165,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       $S['textos'] = $novo; gravar('site.json', $S); aviso('Textos guardados. (Campos vazios voltam ao texto original.)');
     }
 
-    elseif ($a === 'peca') {
-      $sec = 'pecas'; $id = $_POST['id'] ?: bin2hex(random_bytes(4));
-      $novo = ['id' => $id, 'titulo' => trim($_POST['titulo']), 'ref' => strtoupper(trim($_POST['ref'])),
-        'cat' => in_array($_POST['cat'], CATS, true) ? $_POST['cat'] : CATS[0], 'loja' => trim($_POST['loja']),
-        'preco' => max(0, (float)str_replace(',', '.', $_POST['preco'])),
-        'estado' => in_array($_POST['estado'], ESTADOS, true) ? $_POST['estado'] : 'Novo',
-        'img' => caminhoSeguro((string)$_POST['img']) ? $_POST['img'] : ''];
-      if ($novo['titulo'] === '' || $novo['ref'] === '') { aviso('Título e referência são obrigatórios.', 'err'); ir('painel.php?s=pecas'); }
-      $S['pecas'] = array_values(array_filter($S['pecas'], fn($x) => $x['id'] !== $id)); $S['pecas'][] = $novo;
-      gravar('site.json', $S); aviso('Peça guardada.');
-    }
-    elseif ($a === 'peca_apagar') { $sec = 'pecas'; $S['pecas'] = array_values(array_filter($S['pecas'], fn($x) => $x['id'] !== $_POST['id'])); gravar('site.json', $S); aviso('Peça apagada.'); }
-
     elseif ($a === 'parceiro') {
       $sec = 'parceiros'; $id = $_POST['id'] ?: bin2hex(random_bytes(4));
       $novo = ['id' => $id, 'nome' => trim($_POST['nome']), 'sigla' => strtoupper(substr(trim($_POST['sigla']), 0, 3)),
@@ -270,7 +255,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 /* ---------- Estado para o HTML ---------- */
 $flash = $_SESSION['flash'] ?? null; unset($_SESSION['flash']);
 $NAV = [
-  'Conteúdo' => ['inicio' => ['🏠', 'Visão geral'], 'imagens' => ['🖼️', 'Imagens'], 'textos' => ['✏️', 'Textos do site'], 'pecas' => ['⚙️', 'Peças'], 'parceiros' => ['🤝', 'Parceiros']],
+  'Conteúdo' => ['inicio' => ['🏠', 'Visão geral'], 'imagens' => ['🖼️', 'Imagens'], 'textos' => ['✏️', 'Textos do site'], 'parceiros' => ['🤝', 'Parceiros']],
   'Dados'    => ['db' => ['🗄️', 'Base de dados']] + (PERMITIR_SQL ? ['sql' => ['⌨️', 'Consola SQL']] : []),
   'Sistema'  => (PERMITIR_FICHEIROS ? ['ficheiros' => ['📁', 'Ficheiros do site']] : []) + ['definicoes' => ['🔧', 'Definições']],
 ];
@@ -375,13 +360,11 @@ textarea.cod{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;li
     <div class="stat">
       <a href="?s=imagens"><b><?= count($imgs) ?></b>Imagens</a>
       <a href="?s=textos"><b><?= $nTxt ?></b>Textos alterados</a>
-      <a href="?s=pecas"><b><?= count($S['pecas']) ?></b>Peças no painel</a>
       <a href="?s=parceiros"><b><?= count($S['parceiros']) ?></b>Parceiros no painel</a>
       <a href="?s=db"><b><?= $nTab ?? '—' ?></b><?= $nTab === null ? 'BD por ligar' : 'Tabelas na BD' ?></a>
     </div>
     <section class="painel"><h2>Por onde começar</h2>
-      <p><b>Imagens</b> → carrega fotos e logótipos. <b>Textos do site</b> → muda qualquer título ou parágrafo da página inicial. <b>Base de dados</b> → vê e edita utilizadores, reservas e tudo o resto. <b>Ficheiros do site</b> → edita o código (PHP, CSS, JS) com cópia de segurança automática.</p>
-      <p style="color:var(--muted);font-size:13px">Peças e parceiros daqui só aparecem no site depois de aplicares as alterações ao <code>index.php</code> e <code>animations.js</code>.</p>
+      <p><b>Imagens</b> → carrega fotos e logótipos. <b>Textos do site</b> → muda títulos e parágrafos. <b>Base de dados</b> → gere o catálogo mestre; as empresas publicam e mantêm as respetivas ofertas no painel empresarial. <b>Ficheiros do site</b> → edita o código com cópia de segurança automática.</p>
     </section>
 
 <?php elseif ($sec === 'imagens'): ?>
@@ -421,32 +404,6 @@ textarea.cod{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;li
     <?php endforeach; ?>
       <button class="btn btn-primary" type="submit">Guardar todos os textos</button>
     </form>
-
-<?php elseif ($sec === 'pecas'):
-  $e = null; foreach ($S['pecas'] as $p) if ($p['id'] === ($_GET['edit'] ?? '')) $e = $p;
-  $lojas = $S['parceiros'] ? array_column($S['parceiros'], 'nome') : ['Samiparts', 'Guipeças', 'Gamipeças']; ?>
-    <section class="painel"><h2><?= $e ? 'Editar peça' : 'Nova peça' ?></h2>
-      <form method="post"><?= tok() ?><input type="hidden" name="a" value="peca"><input type="hidden" name="id" value="<?= h($e['id'] ?? '') ?>">
-        <div class="row">
-          <div class="campo"><label>Título</label><input name="titulo" required value="<?= h($e['titulo'] ?? '') ?>"></div>
-          <div class="campo"><label>Referência OEM</label><input name="ref" required value="<?= h($e['ref'] ?? '') ?>"></div>
-          <div class="campo"><label>Categoria</label><select name="cat"><?php foreach (CATS as $c): ?><option <?= ($e['cat'] ?? '') === $c ? 'selected' : '' ?>><?= $c ?></option><?php endforeach; ?></select></div>
-          <div class="campo"><label>Loja</label><select name="loja"><?php foreach ($lojas as $n): ?><option <?= ($e['loja'] ?? '') === $n ? 'selected' : '' ?>><?= h($n) ?></option><?php endforeach; ?></select></div>
-          <div class="campo"><label>Preço (€)</label><input name="preco" inputmode="decimal" required value="<?= h($e['preco'] ?? '') ?>"></div>
-          <div class="campo"><label>Estado</label><select name="estado"><?php foreach (ESTADOS as $c): ?><option <?= ($e['estado'] ?? '') === $c ? 'selected' : '' ?>><?= $c ?></option><?php endforeach; ?></select></div>
-        </div>
-        <div class="campo"><label>Foto da peça</label><?= selImg('img', $e['img'] ?? '', $imgs, 'produtos') ?></div>
-        <button class="btn btn-primary" type="submit">Guardar</button> <?php if ($e): ?><a class="btn btn-ghost" href="?s=pecas">Cancelar</a><?php endif; ?>
-      </form></section>
-    <section class="painel flat"><div class="tabela-wrap"><table class="tabela">
-      <thead><tr><th></th><th>Peça</th><th>Ref.</th><th>Categoria</th><th>Loja</th><th>Estado</th><th class="r">Preço</th><th></th></tr></thead><tbody>
-      <?php foreach ($S['pecas'] as $p): ?><tr>
-        <td><?= $p['img'] ? '<img src="' . h(u($p['img'])) . '" alt="">' : '—' ?></td><td><?= h($p['titulo']) ?></td><td class="ref"><b><?= h($p['ref']) ?></b></td>
-        <td><?= h($p['cat']) ?></td><td><?= h($p['loja']) ?></td><td><?= h($p['estado']) ?></td><td class="r preco-s"><?= number_format((float)$p['preco'], 2, ',', ' ') ?> €</td>
-        <td class="acao"><a class="mini" href="?s=pecas&edit=<?= h($p['id']) ?>">Editar</a>
-          <form method="post" onsubmit="return confirm('Apagar peça?')"><?= tok() ?><input type="hidden" name="a" value="peca_apagar"><input type="hidden" name="id" value="<?= h($p['id']) ?>"><button class="mini del">🗑</button></form></td></tr>
-      <?php endforeach; if (!$S['pecas']): ?><tr><td colspan="8" class="vazio">Sem peças no painel. Enquanto estiver vazio, o site usa as peças de demonstração.</td></tr><?php endif; ?>
-      </tbody></table></div></section>
 
 <?php elseif ($sec === 'parceiros'):
   $e = null; foreach ($S['parceiros'] as $p) if ($p['id'] === ($_GET['edit'] ?? '')) $e = $p; ?>

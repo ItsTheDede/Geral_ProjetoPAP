@@ -294,12 +294,7 @@ if ($tokenRecebido !== '') {
     <link rel="stylesheet" href="src/backgroud.css">
 </head>
 <body>
-<header class="top">
-    <div class="top-inner">
-        <a href="index.php" class="brand"><span class="mark"></span><span>L<b>AM</b></span></a>
-        <nav><a href="index.php">Início</a><a href="login.php" class="cta">Entrar</a></nav>
-    </div>
-</header>
+<?php require __DIR__ . '/cabecalho.php'; ?>
 <main class="login-page">
     <div class="login-side"><div><h1>Recupera o acesso à <span class="gtext">tua conta</span>.</h1></div></div>
     <div class="form-wrap">

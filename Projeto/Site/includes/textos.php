@@ -29,10 +29,10 @@ function textos_def(): array {
       'como_titulo'  => ['Título da secção', 'Da pesquisa à oficina em 3 passos', 'line'],
       'passo1_t' => ['Passo 1 · título', 'Pesquise', 'line'],
       'passo1_p' => ['Passo 1 · texto', 'Procure por referência OEM, peça ou categoria em todo o stock dos parceiros.', 'area'],
-      'passo2_t' => ['Passo 2 · título', 'Reserve', 'line'],
-      'passo2_p' => ['Passo 2 · texto', 'Reserve a peça com um clique. A loja confirma a disponibilidade.', 'area'],
+      'passo2_t' => ['Passo 2 · título', 'Contacte', 'line'],
+      'passo2_p' => ['Passo 2 · texto', 'Contacte diretamente a empresa para confirmar a disponibilidade e combinar a compra.', 'area'],
       'passo3_t' => ['Passo 3 · título', 'Levante ou receba', 'line'],
-      'passo3_p' => ['Passo 3 · texto', 'Levante na loja mais próxima ou receba na oficina no próprio dia, num raio de 30 km.', 'area'],
+      'passo3_p' => ['Passo 3 · texto', 'Combine o levantamento na loja ou a entrega diretamente com a empresa.', 'area'],
     ],
     'Localização' => [
       'lojas_eyebrow' => ['Etiqueta pequena', 'Localização', 'line'],

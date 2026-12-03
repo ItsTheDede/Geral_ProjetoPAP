@@ -147,37 +147,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 </head>
 <body>
 
-<header class="top">
-  <div class="top-inner">
-    <a href="index.php" class="brand"><span class="mark"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg></span><span>L<b>AM</b></span></a>
-    <span class="plate hide-s"><span>PEÇAS AUTO</span></span>
-    <button class="burger" aria-label="Menu">☰</button>
-    <nav>
-      <a href="index.php">Início</a>
-      <a href="products.php">Produtos</a>
-      <a href="parceiros.php">Parcerias</a>
-      <a href="about.php">Sobre o projeto</a>
-      <button class="theme" id="tema" type="button" aria-label="Alternar tema claro/escuro">🌙</button>
-      <a href="login.php" class="cta">Entrar</a>
-    </nav>
-  </div>
-</header>
+<?php require __DIR__ . '/cabecalho.php'; ?>
 
 <div class="login-page">
   <aside class="login-side">
     <svg class="disc" viewBox="0 0 200 200" aria-hidden="true"><defs><circle id="fh" cx="100" cy="30" r="7"/></defs><circle class="a" cx="100" cy="100" r="96"/><circle class="b" cx="100" cy="100" r="82"/><circle class="a" cx="100" cy="100" r="64"/><g class="b"><use href="#fh"/><use href="#fh" transform="rotate(45 100 100)"/><use href="#fh" transform="rotate(90 100 100)"/><use href="#fh" transform="rotate(135 100 100)"/><use href="#fh" transform="rotate(180 100 100)"/><use href="#fh" transform="rotate(225 100 100)"/><use href="#fh" transform="rotate(270 100 100)"/><use href="#fh" transform="rotate(315 100 100)"/></g><circle class="b" cx="100" cy="100" r="30"/><circle class="a" cx="100" cy="100" r="22"/><g class="b"><circle cx="100" cy="86" r="4"/><circle cx="114" cy="100" r="4"/><circle cx="100" cy="114" r="4"/><circle cx="86" cy="100" r="4"/></g></svg>
     <div>
       <h1 id="sideTitulo">Junte a sua oficina à <span class="gtext">rede LAM</span>.</h1>
-      <p id="sideTexto">Crie a conta da sua empresa e comece a pesquisar, reservar e receber peças auto das empresas parceiras do distrito de Leiria.</p>
+      <p id="sideTexto">Crie a conta da sua empresa e comece a pesquisar peças auto e contactar as empresas parceiras do distrito de Leiria.</p>
       <div class="vant" id="vantEmpresa">
         <div><span>🔎</span>Pesquisa por referência OEM em todo o stock</div>
-        <div><span>🛒</span>Reservas com um clique</div>
+        <div><span>✉️</span>Contacto direto com os vendedores</div>
         <div><span>🚚</span>Entrega no próprio dia num raio de 30 km</div>
         <div><span>✓</span>Apenas empresas verificadas</div>
       </div>
       <div class="vant" id="vantCliente" hidden>
         <div><span>🔎</span>Encontre a peça certa pela referência ou pelo carro</div>
-        <div><span>🛒</span>Reserve e levante junto de quem tem em stock</div>
+        <div><span>✉️</span>Contacte quem tem a peça em stock</div>
         <div><span>📍</span>Peças perto de si, no distrito de Leiria</div>
         <div><span>✓</span>Vendedores verificados</div>
       </div>
@@ -298,7 +284,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 </div>
 
 <script src="src/animations.js"></script>
-<script src="src/cores.js"></script>
+
 
 <!-- Mantém o visual correto se houver erro no servidor -->
 <script>
