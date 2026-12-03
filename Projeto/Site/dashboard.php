@@ -3,6 +3,8 @@ require_once __DIR__ . '/includes/config.php';
 require_once __DIR__ . '/includes/auth.php';
 
 exigirLogin('empresa');
+require_once __DIR__ . '/includes/perfil.php';
+$dadosPerfil = def_dados_menu();
 require_once __DIR__ . '/includes/empresa.php';
 
 $empresaId = (int)$_SESSION['user_id'];
@@ -344,6 +346,13 @@ if (isset($produtos) && isset($_GET['editar']) && filter_var($_GET['editar'], FI
             <a href="index.php">Loja</a>
             <a href="#produtos">Produtos</a>
             <a href="#vendas">Vendas</a>
+            <a class="site-profile-link" href="configura.php" aria-label="Perfil de <?= h($dadosPerfil['nome']) ?>">
+                <?php if ($dadosPerfil['foto'] !== ''): ?>
+                    <img class="site-account-avatar" src="<?= h($dadosPerfil['foto']) ?>" alt="">
+                <?php else: ?>
+                    <span class="site-account-avatar" aria-hidden="true">👤</span>
+                <?php endif; ?>
+            </a>
             <button class="theme" id="tema" type="button" aria-label="Alternar tema claro/escuro">🌙</button>
             <a href="logout.php" class="cta">Terminar sessão</a>
         </nav>

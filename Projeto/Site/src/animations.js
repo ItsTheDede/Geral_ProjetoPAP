@@ -105,15 +105,28 @@ window.LAM = (function () {
 
   /* Menu principal */
   const burger = $('.burger'), nav = $('#siteMenu');
+  const accountToggle = $('#siteAccountToggle'), accountOptions = $('#siteAccountOptions');
+  if (accountToggle && accountOptions) {
+    accountToggle.addEventListener('click', () => {
+      accountOptions.hidden = !accountOptions.hidden;
+      accountToggle.setAttribute('aria-expanded', String(!accountOptions.hidden));
+    });
+  }
   if (burger && nav) {
     const fecharMenu = () => {
       nav.hidden = true;
+      document.body.classList.remove('site-menu-open');
       burger.setAttribute('aria-expanded', 'false');
       burger.setAttribute('aria-label', 'Abrir menu');
+      if (accountOptions && accountToggle) {
+        accountOptions.hidden = true;
+        accountToggle.setAttribute('aria-expanded', 'false');
+      }
     };
     burger.addEventListener('click', e => {
       e.stopPropagation();
       nav.hidden = !nav.hidden;
+      document.body.classList.toggle('site-menu-open', !nav.hidden);
       burger.setAttribute('aria-expanded', nav.hidden ? 'false' : 'true');
       burger.setAttribute('aria-label', nav.hidden ? 'Abrir menu' : 'Fechar menu');
     });

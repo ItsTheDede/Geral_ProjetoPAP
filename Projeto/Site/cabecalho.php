@@ -48,16 +48,18 @@ $buscaGlobal = is_string($_GET['q'] ?? null) ? trim($_GET['q']) : '';
         </div>
         <button class="burger" type="button" aria-label="Abrir menu" aria-controls="siteMenu" aria-expanded="false">☰</button>
         <nav class="site-menu" id="siteMenu" aria-label="Outras páginas e conta" hidden>
-            <div class="site-menu-links">
-                <a href="parceiros.php"<?= $ativo('parcerias') ?>>Parcerias</a>
-                <a href="about.php"<?= $ativo('sobre') ?>>Sobre o projeto</a>
-                <a href="index.php#lojas">Lojas</a>
-            </div>
-            <div class="site-menu-tools">
-                <button class="theme" id="tema" type="button" aria-label="Alternar tema claro/escuro">🌙 Tema</button>
+            <div class="site-account">
                 <?php if ($logado): ?>
-                    <div class="site-account">
-                        <div class="site-account-name"><span aria-hidden="true">👤</span><?= h($menu['nome']) ?></div>
+                    <button class="site-account-toggle" id="siteAccountToggle" type="button" aria-controls="siteAccountOptions" aria-expanded="false">
+                        <?php if ($menu['foto'] !== ''): ?>
+                            <img class="site-account-avatar" src="<?= h($menu['foto']) ?>" alt="">
+                        <?php else: ?>
+                            <span class="site-account-avatar" aria-hidden="true">👤</span>
+                        <?php endif; ?>
+                        <span class="site-account-label"><?= h($menu['nome']) ?></span>
+                        <span class="site-account-arrow" aria-hidden="true">⌄</span>
+                    </button>
+                    <div class="site-account-options" id="siteAccountOptions" hidden>
                         <a href="configura.php">Definições da conta</a>
                         <?php if (utilizadorAutenticado('empresa')): ?>
                             <a href="dashboard.php">Painel da empresa</a>
@@ -68,11 +70,20 @@ $buscaGlobal = is_string($_GET['q'] ?? null) ? trim($_GET['q']) : '';
                         <a href="logout.php" class="sair">Terminar sessão</a>
                     </div>
                 <?php else: ?>
-                    <div class="site-account">
-                        <a href="login.php" class="cta">Iniciar sessão</a>
-                        <a href="registro.php" class="cta btn-ghost">Criar conta</a>
-                    </div>
+                    <a href="login.php" class="cta">Iniciar sessão</a>
+                    <a href="registro.php" class="cta btn-ghost">Criar conta</a>
                 <?php endif; ?>
+            </div>
+            <div class="site-menu-links">
+                <a href="parceiros.php"<?= $ativo('parcerias') ?>>Parcerias</a>
+                <a href="about.php"<?= $ativo('sobre') ?>>Sobre o projeto</a>
+                <a href="index.php#lojas">Lojas</a>
+            </div>
+            <div class="site-menu-tools">
+                <span class="site-menu-section-title">Temas</span>
+                <div class="site-menu-theme-controls">
+                    <button class="theme" id="tema" type="button" aria-label="Alternar tema claro/escuro">🌙</button>
+                </div>
             </div>
         </nav>
     </div>
@@ -94,17 +105,25 @@ $buscaGlobal = is_string($_GET['q'] ?? null) ? trim($_GET['q']) : '';
 
     var burger = document.querySelector('.burger');
     var menu = document.getElementById('siteMenu');
+    var accountToggle = document.getElementById('siteAccountToggle');
+    var accountOptions = document.getElementById('siteAccountOptions');
     function fecharMenu() {
         if (menu && burger) {
             menu.hidden = true;
+            document.body.classList.remove('site-menu-open');
             burger.setAttribute('aria-expanded', 'false');
             burger.setAttribute('aria-label', 'Abrir menu');
+        }
+        if (accountOptions && accountToggle) {
+            accountOptions.hidden = true;
+            accountToggle.setAttribute('aria-expanded', 'false');
         }
     }
     if (burger && menu) {
         burger.addEventListener('click', function (e) {
             e.stopPropagation();
             menu.hidden = !menu.hidden;
+            document.body.classList.toggle('site-menu-open', !menu.hidden);
             burger.setAttribute('aria-expanded', menu.hidden ? 'false' : 'true');
             burger.setAttribute('aria-label', menu.hidden ? 'Abrir menu' : 'Fechar menu');
         });
@@ -115,6 +134,12 @@ $buscaGlobal = is_string($_GET['q'] ?? null) ? trim($_GET['q']) : '';
                 fecharMenu();
                 burger.focus();
             }
+        });
+    }
+    if (accountToggle && accountOptions) {
+        accountToggle.addEventListener('click', function () {
+            accountOptions.hidden = !accountOptions.hidden;
+            accountToggle.setAttribute('aria-expanded', String(!accountOptions.hidden));
         });
     }
 })();
