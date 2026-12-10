@@ -256,8 +256,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $flash = $_SESSION['flash'] ?? null; unset($_SESSION['flash']);
 $NAV = [
   'Conteúdo' => ['inicio' => ['🏠', 'Visão geral'], 'imagens' => ['🖼️', 'Imagens'], 'textos' => ['✏️', 'Textos do site'], 'parceiros' => ['🤝', 'Parceiros']],
-  'Dados'    => ['db' => ['🗄️', 'Base de dados']] + (PERMITIR_SQL ? ['sql' => ['⌨️', 'Consola SQL']] : []),
-  'Sistema'  => (PERMITIR_FICHEIROS ? ['ficheiros' => ['📁', 'Ficheiros do site']] : []) + ['definicoes' => ['🔧', 'Definições']],
 ];
 $validas = []; foreach ($NAV as $g) foreach ($g as $k => $_) $validas[] = $k;
 $sec = in_array($_GET['s'] ?? ($_POST['s'] ?? 'inicio'), $validas, true) ? ($_GET['s'] ?? 'inicio') : 'inicio';
@@ -355,16 +353,14 @@ textarea.cod{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;li
     <?php if ($flash): ?><div class="flash <?= $flash[0] === 'err' ? 'err' : '' ?>"><?= h($flash[1]) ?></div><?php endif; ?>
 
 <?php if ($sec === 'inicio'):
-  $nTab = null; if ($pdo = db()) { try { $nTab = count(tabelas($pdo)); } catch (Throwable $e) {} }
   $nTxt = count($S['textos']); ?>
     <div class="stat">
       <a href="?s=imagens"><b><?= count($imgs) ?></b>Imagens</a>
       <a href="?s=textos"><b><?= $nTxt ?></b>Textos alterados</a>
       <a href="?s=parceiros"><b><?= count($S['parceiros']) ?></b>Parceiros no painel</a>
-      <a href="?s=db"><b><?= $nTab ?? '—' ?></b><?= $nTab === null ? 'BD por ligar' : 'Tabelas na BD' ?></a>
     </div>
     <section class="painel"><h2>Por onde começar</h2>
-      <p><b>Imagens</b> → carrega fotos e logótipos. <b>Textos do site</b> → muda títulos e parágrafos. <b>Base de dados</b> → gere o catálogo mestre; as empresas publicam e mantêm as respetivas ofertas no painel empresarial. <b>Ficheiros do site</b> → edita o código com cópia de segurança automática.</p>
+      <p><b>Imagens</b> → carrega fotos e logótipos. <b>Textos do site</b> → muda títulos e parágrafos.</p>
     </section>
 
 <?php elseif ($sec === 'imagens'): ?>
