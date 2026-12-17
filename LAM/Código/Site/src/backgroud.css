@@ -130,7 +130,7 @@ header.top{background:var(--head);border-bottom:3px solid var(--edge);position:s
 .pill{display:inline-flex;align-items:center;gap:9px;padding:7px 16px;border-radius:4px;background:#000;color:var(--brand);font-size:13px;font-weight:700;margin-bottom:24px}
 .pill i{width:8px;height:8px;border-radius:50%;background:#34d399}
 .hero h1{color:#000;font-size:clamp(40px,7.5vw,84px);line-height:.98;letter-spacing:-.04em;margin:0 0 20px;font-weight:900}
-.hero h1 em{font-style:normal;background:#000;color:var(--brand);padding:0 .12em;display:inline-block;transform:rotate(-1.5deg)}
+.hero h1 em{font-style:normal;background:#000;color:var(--brand);padding:.02em .12em .04em;display:inline-block;transform:rotate(-1deg);white-space:nowrap}
 .hero p.lede{color:#000;font-size:18px;font-weight:500;max-width:600px;margin:0 auto 32px}
 .procura{display:flex;gap:8px;max-width:620px;margin:0 auto;background:#fff;padding:6px;border:3px solid #000;border-radius:10px;box-shadow:6px 6px 0 #000}
 .procura input{flex:1;min-width:0;padding:13px 16px;border:0;font-size:16px;background:transparent;color:#000;font-family:inherit}

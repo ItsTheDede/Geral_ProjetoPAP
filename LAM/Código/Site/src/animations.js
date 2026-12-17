@@ -229,7 +229,7 @@ window.LAM = (function () {
       <div><b data-count="${parceiros.length}">0</b><span>Empresas parceiras</span></div>
       <div><b data-count="${pecas.length}">0</b><span>Ofertas disponíveis</span></div>
       <div><b data-count="30" data-suf=" km">0</b><span>Raio de entrega</span></div>
-      <div><b>Hoje</b><span>Entrega no próprio dia</span></div>`;
+      <div><b>Pedido direto</b><span>Contacto direto com a loja</span></div>`;
     contar(statsEl);
   }
 

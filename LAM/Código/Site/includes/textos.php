@@ -13,9 +13,9 @@ function textos_def(): array {
       'marca_placa'   => ['Etiqueta junto ao logótipo', 'PEÇAS AUTO', 'line'],
     ],
     'Topo da página inicial (hero)' => [
-      'hero_pill'        => ['Etiqueta preta', 'Loja de peças auto · Entrega no próprio dia · Distrito de Leiria', 'line'],
+      'hero_pill'        => ['Etiqueta preta', 'Peças auto · Empresas verificadas · Distrito de Leiria', 'line'],
       'hero_a'           => ['Título (parte normal)', 'Peças auto para a sua oficina,', 'line'],
-      'hero_em'          => ['Título (parte destacada)', 'entregues hoje', 'line'],
+      'hero_em'          => ['Título (parte destacada)', 'ao seu alcance', 'line'],
       'hero_lede'        => ['Texto por baixo do título', 'Travões, motor, suspensão, pneus, elétrica e mais. Peças auto novas, usadas e recondicionadas de três empresas do distrito de Leiria. Levante na loja ou receba na oficina no próprio dia.', 'area'],
       'hero_placeholder' => ['Texto da caixa de pesquisa', 'Peça ou referência OEM (ex.: pastilhas, BRK-1024)', 'line'],
       'hero_botao'       => ['Botão de pesquisa', 'Procurar', 'line'],
