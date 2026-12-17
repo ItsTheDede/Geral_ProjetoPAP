@@ -53,6 +53,27 @@ if (utilizadorAutenticado()) {
 
     <main class="wrap">
     <section id="pecas" style="margin:40px 0 84px">
+        <form class="carro-search" id="formCarro" role="search" aria-label="Pesquisar peças por carro">
+            <div class="carro-search-title">
+                <span aria-hidden="true">🚗</span>
+                <div><strong>Pesquisar peças para o meu carro</strong><small>Indica os dados do veículo para encontrar peças compatíveis.</small></div>
+            </div>
+            <div class="carro-search-fields">
+                <label>
+                    <span>Marca</span>
+                    <input id="marcaCarro" type="text" autocomplete="off" placeholder="Ex.: Peugeot">
+                </label>
+                <label>
+                    <span>Modelo</span>
+                    <input id="modeloCarro" type="text" autocomplete="off" placeholder="Ex.: 208">
+                </label>
+                <label>
+                    <span>Ano</span>
+                    <input id="anoCarro" type="number" min="1900" max="2100" inputmode="numeric" placeholder="Ex.: 2020">
+                </label>
+                <button class="btn btn-primary" type="submit">Pesquisar peças</button>
+            </div>
+        </form>
         <div class="cats" id="cats"></div>
         <div class="toolbar">
         <div class="chips" id="chipsEstado"></div>
