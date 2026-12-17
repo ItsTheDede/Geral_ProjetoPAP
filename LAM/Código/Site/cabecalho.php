@@ -77,7 +77,6 @@ $buscaGlobal = is_string($_GET['q'] ?? null) ? trim($_GET['q']) : '';
             <div class="site-menu-links">
                 <a href="parceiros.php"<?= $ativo('parcerias') ?>>Parcerias</a>
                 <a href="about.php"<?= $ativo('sobre') ?>>Sobre o projeto</a>
-                <a href="index.php#lojas">Lojas</a>
             </div>
             <div class="site-menu-tools">
                 <span class="site-menu-section-title">Temas</span>

@@ -21,6 +21,8 @@ function catalogoOfertasDisponiveis(mysqli $conn): array
                 c.nome AS categoria, o.estado_peca, o.preco_sem_iva,
                 o.taxa_iva, o.regime_iva, o.desconto_tipo, o.desconto_valor,
                 o.quantidade_stock, e.nome_empresa AS empresa, e.email AS email_empresa,
+                o.ref_interna_empresa, o.prazo_entrega_min_dias,
+                o.prazo_entrega_max_dias, o.garantia_meses,
                 COALESCE(
                     (SELECT i.url_imagem
                      FROM imagens_pecas i

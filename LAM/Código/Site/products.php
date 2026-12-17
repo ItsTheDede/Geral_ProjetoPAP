@@ -88,6 +88,14 @@ if (utilizadorAutenticado()) {
     </section>
     </main>
 
+    <div class="produto-modal" id="produtoModal" hidden>
+        <div class="produto-modal-backdrop" data-fechar-modal></div>
+        <section class="produto-modal-content" role="dialog" aria-modal="true" aria-labelledby="produtoModalTitulo">
+            <button class="produto-modal-close" type="button" data-fechar-modal aria-label="Fechar detalhes">&times;</button>
+            <div id="produtoModalCorpo"></div>
+        </section>
+    </div>
+
     <div class="hazard"></div>
     <footer class="foot">
     <div class="foot-grid">

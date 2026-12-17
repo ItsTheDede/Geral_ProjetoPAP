@@ -363,11 +363,64 @@ window.LAM = (function () {
           <p class="loja">${esc(p.loja)} · ${Number(p.quantidade_stock)} em stock</p>
           <div class="pf">
             <span class="preco">${eur(p.preco)}<small> com IVA</small></span>
-            <a class="btn btn-primary" href="mailto:${esc(p.email_empresa)}?subject=${encodeURIComponent('Pedido de informação: ' + p.titulo)}">Contactar</a>
+            <button class="btn btn-primary detalhes-btn" type="button" data-detalhes="${n}">Ver detalhes</button>
           </div>
         </div>
       </article>`;
     }).join('');
+    box.querySelectorAll('[data-detalhes]').forEach(botao => {
+      botao.addEventListener('click', () => mostrarDetalhes(lista[Number(botao.dataset.detalhes)], botao));
+    });
+  }
+
+  let ultimoBotaoDetalhes = null;
+
+  function mostrarDetalhes(p, origem) {
+    const modal = $('#produtoModal'), corpo = $('#produtoModalCorpo');
+    if (!modal || !corpo) return;
+    ultimoBotaoDetalhes = origem || null;
+    const imagem = p.imagem
+      ? `<img src="${esc(p.imagem)}" alt="${esc(p.titulo)}" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span class="produto-modal-placeholder" hidden>🔧</span>`
+      : '<span class="produto-modal-placeholder">🔧</span>';
+    const prazoMin = Number(p.prazo_entrega_min_dias ?? 0);
+    const prazoMax = Number(p.prazo_entrega_max_dias ?? prazoMin);
+    const prazo = prazoMin === prazoMax
+      ? `${prazoMin} ${prazoMin === 1 ? 'dia' : 'dias'}`
+      : `${prazoMin}–${prazoMax} dias`;
+    const garantia = Number(p.garantia_meses ?? 0);
+    corpo.innerHTML = `
+      <div class="produto-modal-grid">
+        <div class="produto-modal-foto">${imagem}</div>
+        <div class="produto-modal-info">
+          <span class="produto-modal-cat">${esc(p.cat)} · ${esc(p.estado)}</span>
+          <h2 id="produtoModalTitulo">${esc(p.titulo)}</h2>
+          <p class="produto-modal-marca">${esc(p.marca_peca)}</p>
+          <dl class="produto-detalhes">
+            <div><dt>Referência</dt><dd>${esc(p.ref || 'Não indicada')}</dd></div>
+            <div><dt>Referência interna</dt><dd>${esc(p.ref_interna_empresa || 'Não indicada')}</dd></div>
+            <div><dt>Referência OEM</dt><dd>${esc(p.referencias_oem || 'Não indicada')}</dd></div>
+            <div><dt>Stock disponível</dt><dd>${Number(p.quantidade_stock)} unidade(s)</dd></div>
+            <div><dt>Entrega</dt><dd>${prazo}</dd></div>
+            <div><dt>Garantia</dt><dd>${garantia ? `${garantia} ${garantia === 1 ? 'mês' : 'meses'}` : 'A confirmar'}</dd></div>
+          </dl>
+          <div class="produto-modal-compra">
+            <div><span>Preço</span><strong>${eur(p.preco)}</strong><small>com IVA</small></div>
+            <a class="btn btn-primary" href="mailto:${esc(p.email_empresa)}?subject=${encodeURIComponent('Pedido de informação: ' + p.titulo + ' (' + p.ref + ')')}">Contactar loja</a>
+          </div>
+          <p class="produto-modal-loja">Disponível em <strong>${esc(p.loja)}</strong></p>
+        </div>
+      </div>`;
+    modal.hidden = false;
+    document.body.style.overflow = 'hidden';
+    modal.querySelector('[data-fechar-modal].produto-modal-close')?.focus();
+  }
+
+  function fecharDetalhes() {
+    const modal = $('#produtoModal');
+    if (!modal) return;
+    modal.hidden = true;
+    document.body.style.overflow = '';
+    if (ultimoBotaoDetalhes) ultimoBotaoDetalhes.focus();
   }
 
   const formProcura = $('#formProcura');
@@ -377,8 +430,33 @@ window.LAM = (function () {
     if (buscaHero && buscaCabecalho) buscaCabecalho.value = buscaHero.value;
     catAtiva = ''; renderPecas(); irParaPecas();
   });
+  const formCarro = $('#formCarro');
+  if (formCarro) formCarro.addEventListener('submit', e => {
+    e.preventDefault();
+    const marca = $('#marcaCarro')?.value.trim() || '';
+    const modelo = $('#modeloCarro')?.value.trim() || '';
+    const ano = $('#anoCarro')?.value.trim() || '';
+    if (!marca && !modelo && !ano) {
+      toast('Indica a marca, o modelo ou o ano do carro.');
+      $('#marcaCarro')?.focus();
+      return;
+    }
+    const pesquisa = [marca, modelo, ano].filter(Boolean).join(' ');
+    const buscaCabecalho = $('#q');
+    if (buscaCabecalho) buscaCabecalho.value = pesquisa;
+    catAtiva = ''; estAtivo = ''; renderPecas(); irParaPecas();
+  });
   const qEl = $('#q'); if (qEl) qEl.addEventListener('input', renderPecas);
   const ordemEl = $('#ordem'); if (ordemEl) ordemEl.addEventListener('change', renderPecas);
+  const modal = $('#produtoModal');
+  if (modal) {
+    modal.addEventListener('click', e => {
+      if (e.target.closest('[data-fechar-modal]')) fecharDetalhes();
+    });
+  }
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && modal && !modal.hidden) fecharDetalhes();
+  });
   renderPecas();
 })();
 
