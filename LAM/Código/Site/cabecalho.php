@@ -45,6 +45,7 @@ $buscaGlobal = is_string($_GET['q'] ?? null) ? trim($_GET['q']) : '';
         <div class="nav-primary" aria-label="Navegação principal">
             <a href="index.php"<?= $ativo('inicio') ?><?= $paginaAtiva === 'inicio' ? ' aria-current="page"' : '' ?>>Início</a>
             <a href="products.php"<?= $ativo('produtos') ?><?= $paginaAtiva === 'produtos' ? ' aria-current="page"' : '' ?>>Produtos</a>
+            <a href="oficinas.php"<?= $ativo('oficinas') ?><?= $paginaAtiva === 'oficinas' ? ' aria-current="page"' : '' ?>>Oficinas</a>
         </div>
         <button class="burger" type="button" aria-label="Abrir menu" aria-controls="siteMenu" aria-expanded="false">☰</button>
         <nav class="site-menu" id="siteMenu" aria-label="Outras páginas e conta" hidden>

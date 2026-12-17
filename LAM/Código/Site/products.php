@@ -96,6 +96,31 @@ if (utilizadorAutenticado()) {
         </section>
     </div>
 
+    <button class="carrinho-flutuante" id="abrirCarrinho" type="button" aria-label="Abrir carrinho">
+        <span aria-hidden="true">🛒</span>
+        <span>Carrinho</span>
+        <b id="carrinhoContador">0</b>
+    </button>
+
+    <div class="carrinho-modal" id="carrinhoModal" hidden>
+        <div class="carrinho-backdrop" data-fechar-carrinho></div>
+        <aside class="carrinho-drawer" role="dialog" aria-modal="true" aria-labelledby="carrinhoTitulo">
+            <header class="carrinho-header">
+                <div>
+                    <span>Produtos selecionados</span>
+                    <h2 id="carrinhoTitulo">O meu carrinho</h2>
+                </div>
+                <button type="button" data-fechar-carrinho aria-label="Fechar carrinho">&times;</button>
+            </header>
+            <div class="carrinho-itens" id="carrinhoItens"></div>
+            <footer class="carrinho-footer">
+                <div class="carrinho-total"><span>Total estimado</span><strong id="carrinhoTotal">0,00 €</strong></div>
+                <button class="btn btn-primary" id="finalizarPedido" type="button">Finalizar pedido</button>
+                <button class="btn btn-ghost" type="button" data-fechar-carrinho>Continuar a comprar</button>
+            </footer>
+        </aside>
+    </div>
+
     <div class="hazard"></div>
     <footer class="foot">
     <div class="foot-grid">

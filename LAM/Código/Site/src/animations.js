@@ -363,13 +363,19 @@ window.LAM = (function () {
           <p class="loja">${esc(p.loja)} · ${Number(p.quantidade_stock)} em stock</p>
           <div class="pf">
             <span class="preco">${eur(p.preco)}<small> com IVA</small></span>
-            <button class="btn btn-primary detalhes-btn" type="button" data-detalhes="${n}">Ver detalhes</button>
+            <div class="peca-accoes">
+              <button class="btn btn-ghost detalhes-btn" type="button" data-detalhes="${n}">Detalhes</button>
+              <button class="btn btn-primary comprar-btn" type="button" data-comprar="${n}">Comprar</button>
+            </div>
           </div>
         </div>
       </article>`;
     }).join('');
     box.querySelectorAll('[data-detalhes]').forEach(botao => {
       botao.addEventListener('click', () => mostrarDetalhes(lista[Number(botao.dataset.detalhes)], botao));
+    });
+    box.querySelectorAll('[data-comprar]').forEach(botao => {
+      botao.addEventListener('click', () => adicionarAoCarrinho(lista[Number(botao.dataset.comprar)]));
     });
   }
 
@@ -405,13 +411,17 @@ window.LAM = (function () {
           </dl>
           <div class="produto-modal-compra">
             <div><span>Preço</span><strong>${eur(p.preco)}</strong><small>com IVA</small></div>
-            <a class="btn btn-primary" href="mailto:${esc(p.email_empresa)}?subject=${encodeURIComponent('Pedido de informação: ' + p.titulo + ' (' + p.ref + ')')}">Contactar loja</a>
+            <button class="btn btn-primary" type="button" id="modalAdicionarCarrinho">Comprar</button>
           </div>
           <p class="produto-modal-loja">Disponível em <strong>${esc(p.loja)}</strong></p>
         </div>
       </div>`;
     modal.hidden = false;
     document.body.style.overflow = 'hidden';
+    modal.querySelector('#modalAdicionarCarrinho')?.addEventListener('click', () => {
+      adicionarAoCarrinho(p);
+      fecharDetalhes();
+    });
     modal.querySelector('[data-fechar-modal].produto-modal-close')?.focus();
   }
 
@@ -421,6 +431,124 @@ window.LAM = (function () {
     modal.hidden = true;
     document.body.style.overflow = '';
     if (ultimoBotaoDetalhes) ultimoBotaoDetalhes.focus();
+  }
+
+  const CHAVE_CARRINHO = 'lam-carrinho';
+  let carrinho = [];
+  try {
+    const guardado = JSON.parse(localStorage.getItem(CHAVE_CARRINHO) || '[]');
+    carrinho = Array.isArray(guardado) ? guardado : [];
+  } catch (e) {
+    carrinho = [];
+  }
+
+  function guardarCarrinho() {
+    try { localStorage.setItem(CHAVE_CARRINHO, JSON.stringify(carrinho)); } catch (e) {}
+    renderCarrinho();
+  }
+
+  function chaveProduto(p) {
+    return String(p.oferta_id || p.produto_mestre_id || p.titulo + '|' + p.ref);
+  }
+
+  function adicionarAoCarrinho(p) {
+    const chave = chaveProduto(p);
+    const existente = carrinho.find(item => item.chave === chave);
+    if (existente) {
+      if (existente.quantidade >= Number(p.quantidade_stock)) {
+        toast('Já atingiste o stock disponível.');
+        return;
+      }
+      existente.quantidade++;
+    } else {
+      carrinho.push({
+        chave,
+        titulo: p.titulo,
+        ref: p.ref,
+        marca: p.marca_peca,
+        loja: p.loja,
+        email: p.email_empresa,
+        preco: Number(p.preco),
+        stock: Number(p.quantidade_stock),
+        quantidade: 1
+      });
+    }
+    guardarCarrinho();
+    toast('Produto adicionado ao carrinho.');
+  }
+
+  function renderCarrinho() {
+    const contador = $('#carrinhoContador');
+    const itensEl = $('#carrinhoItens');
+    const totalEl = $('#carrinhoTotal');
+    const finalizar = $('#finalizarPedido');
+    if (!itensEl) return;
+    const quantidadeTotal = carrinho.reduce((total, item) => total + item.quantidade, 0);
+    const total = carrinho.reduce((soma, item) => soma + item.preco * item.quantidade, 0);
+    if (contador) contador.textContent = String(quantidadeTotal);
+    if (totalEl) totalEl.textContent = eur(total);
+    if (finalizar) finalizar.disabled = carrinho.length === 0;
+
+    if (!carrinho.length) {
+      itensEl.innerHTML = '<div class="carrinho-vazio"><span>🛒</span><strong>O carrinho está vazio</strong><p>Adiciona peças aos produtos disponíveis.</p></div>';
+      return;
+    }
+
+    itensEl.innerHTML = carrinho.map(item => `
+      <article class="carrinho-item" data-chave="${esc(item.chave)}">
+        <div class="carrinho-item-info">
+          <strong>${esc(item.titulo)}</strong>
+          <span>${esc(item.marca)} · ${esc(item.ref)}</span>
+          <small>${esc(item.loja)}</small>
+        </div>
+        <div class="carrinho-item-acoes">
+          <div class="quantidade">
+            <button type="button" data-menos="${esc(item.chave)}" aria-label="Diminuir quantidade">−</button>
+            <span>${item.quantidade}</span>
+            <button type="button" data-mais="${esc(item.chave)}" aria-label="Aumentar quantidade" ${item.quantidade >= item.stock ? 'disabled' : ''}>+</button>
+          </div>
+          <strong>${eur(item.preco * item.quantidade)}</strong>
+          <button class="remover-item" type="button" data-remover="${esc(item.chave)}">Remover</button>
+        </div>
+      </article>`).join('');
+
+    itensEl.querySelectorAll('[data-menos]').forEach(botao => {
+      botao.addEventListener('click', () => alterarQuantidade(botao.dataset.menos, -1));
+    });
+    itensEl.querySelectorAll('[data-mais]').forEach(botao => {
+      botao.addEventListener('click', () => alterarQuantidade(botao.dataset.mais, 1));
+    });
+    itensEl.querySelectorAll('[data-remover]').forEach(botao => {
+      botao.addEventListener('click', () => {
+        carrinho = carrinho.filter(item => item.chave !== botao.dataset.remover);
+        guardarCarrinho();
+      });
+    });
+  }
+
+  function alterarQuantidade(chave, delta) {
+    const item = carrinho.find(i => i.chave === chave);
+    if (!item) return;
+    item.quantidade += delta;
+    if (item.quantidade <= 0) carrinho = carrinho.filter(i => i.chave !== chave);
+    if (item.quantidade > item.stock) item.quantidade = item.stock;
+    guardarCarrinho();
+  }
+
+  function abrirCarrinho() {
+    const modal = $('#carrinhoModal');
+    if (!modal) return;
+    renderCarrinho();
+    modal.hidden = false;
+    document.body.style.overflow = 'hidden';
+    modal.querySelector('[data-fechar-carrinho].carrinho-header button')?.focus();
+  }
+
+  function fecharCarrinho() {
+    const modal = $('#carrinhoModal');
+    if (!modal) return;
+    modal.hidden = true;
+    document.body.style.overflow = '';
   }
 
   const formProcura = $('#formProcura');
@@ -457,6 +585,30 @@ window.LAM = (function () {
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape' && modal && !modal.hidden) fecharDetalhes();
   });
+  const abrirCarrinhoBtn = $('#abrirCarrinho');
+  if (abrirCarrinhoBtn) abrirCarrinhoBtn.addEventListener('click', abrirCarrinho);
+  const carrinhoModal = $('#carrinhoModal');
+  if (carrinhoModal) {
+    carrinhoModal.addEventListener('click', e => {
+      if (e.target.closest('[data-fechar-carrinho]')) fecharCarrinho();
+    });
+  }
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && carrinhoModal && !carrinhoModal.hidden) fecharCarrinho();
+  });
+  const finalizarPedido = $('#finalizarPedido');
+  if (finalizarPedido) finalizarPedido.addEventListener('click', () => {
+    if (!carrinho.length) return;
+    const linhas = carrinho.map(item =>
+      `- ${item.quantidade}x ${item.titulo} (${item.marca}, ref. ${item.ref}) - ${eur(item.preco * item.quantidade)} - ${item.loja}`
+    );
+    const total = carrinho.reduce((soma, item) => soma + item.preco * item.quantidade, 0);
+    const emails = [...new Set(carrinho.map(item => item.email).filter(Boolean))];
+    const assunto = 'Pedido de peças pelo LAM';
+    const corpo = `Olá,\n\nGostaria de solicitar este pedido:\n\n${linhas.join('\n')}\n\nTotal estimado: ${eur(total)}\n\nAguardo confirmação de disponibilidade e entrega.\n`;
+    window.location.href = `mailto:${emails.join(',')}?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(corpo)}`;
+  });
+  renderCarrinho();
   renderPecas();
 })();
 
